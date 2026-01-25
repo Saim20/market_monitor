@@ -1,0 +1,48 @@
+name: Daily Price Scrape
+
+on:
+  schedule:
+    # Run daily at 6:00 AM UTC (12:00 PM Bangladesh Time)
+    - cron: '0 6 * * *'
+  
+  # Allow manual trigger
+  workflow_dispatch:
+    inputs:
+      spider:
+        description: 'Spider to run (leave empty for all)'
+        required: false
+        default: ''
+
+jobs:
+  scrape:
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+      
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+      
+      - name: Run scraper
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+        run: |
+          if [ -n "${{ github.event.inputs.spider }}" ]; then
+            python run_scraper.py --spider ${{ github.event.inputs.spider }}
+          else
+            python run_scraper.py
+          fi
+      
+      - name: Log completion
+        run: |
+          echo "Scrape completed at $(date -u)"
