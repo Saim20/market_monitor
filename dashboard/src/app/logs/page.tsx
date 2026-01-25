@@ -82,96 +82,98 @@ export default function LogsPage() {
   };
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between">
+    <div className="space-y-4 sm:space-y-6">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-[var(--foreground)]">
+          <h1 className="text-xl sm:text-2xl font-bold text-[var(--foreground)]">
             Scrape Logs
           </h1>
-          <p className="text-[var(--muted-foreground)]">
+          <p className="text-sm text-[var(--muted-foreground)]">
             View scraping activity and errors
           </p>
         </div>
-        <Button variant="outline" onClick={fetchData} disabled={loading}>
+        <Button variant="outline" onClick={fetchData} disabled={loading} className="w-full sm:w-auto">
           <RefreshCw className={`h-4 w-4 mr-2 ${loading ? "animate-spin" : ""}`} />
           Refresh
         </Button>
       </div>
 
       {/* Stats */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
         <Card>
-          <CardContent className="p-4 text-center">
-            <p className="text-2xl font-bold text-[var(--foreground)]">
+          <CardContent className="p-3 sm:p-4 text-center">
+            <p className="text-xl sm:text-2xl font-bold text-[var(--foreground)]">
               {stats.total}
             </p>
-            <p className="text-sm text-[var(--muted-foreground)]">Total Logs</p>
+            <p className="text-xs sm:text-sm text-[var(--muted-foreground)]">Total Logs</p>
           </CardContent>
         </Card>
         <Card>
-          <CardContent className="p-4 text-center">
-            <p className="text-2xl font-bold text-green-600">{stats.success}</p>
-            <p className="text-sm text-[var(--muted-foreground)]">Success</p>
+          <CardContent className="p-3 sm:p-4 text-center">
+            <p className="text-xl sm:text-2xl font-bold text-green-600">{stats.success}</p>
+            <p className="text-xs sm:text-sm text-[var(--muted-foreground)]">Success</p>
           </CardContent>
         </Card>
         <Card>
-          <CardContent className="p-4 text-center">
-            <p className="text-2xl font-bold text-red-600">{stats.error}</p>
-            <p className="text-sm text-[var(--muted-foreground)]">Errors</p>
+          <CardContent className="p-3 sm:p-4 text-center">
+            <p className="text-xl sm:text-2xl font-bold text-red-600">{stats.error}</p>
+            <p className="text-xs sm:text-sm text-[var(--muted-foreground)]">Errors</p>
           </CardContent>
         </Card>
         <Card>
-          <CardContent className="p-4 text-center">
-            <p className="text-2xl font-bold text-yellow-600">{stats.skipped}</p>
-            <p className="text-sm text-[var(--muted-foreground)]">Skipped</p>
+          <CardContent className="p-3 sm:p-4 text-center">
+            <p className="text-xl sm:text-2xl font-bold text-yellow-600">{stats.skipped}</p>
+            <p className="text-xs sm:text-sm text-[var(--muted-foreground)]">Skipped</p>
           </CardContent>
         </Card>
       </div>
 
       <Card>
-        <CardContent className="p-4 border-b border-[var(--border)]">
-          <div className="flex flex-wrap gap-4">
-            <div className="relative flex-1 min-w-[200px]">
+        <CardContent className="p-3 sm:p-4 border-b border-[var(--border)]">
+          <div className="flex flex-col gap-3">
+            <div className="relative flex-1">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[var(--muted-foreground)]" />
               <input
                 type="text"
                 placeholder="Search logs..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                className="w-full pl-10 pr-4 py-2 rounded-lg border border-[var(--input)] bg-[var(--background)] text-[var(--foreground)] placeholder:text-[var(--muted-foreground)] focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
+                className="w-full pl-10 pr-4 py-2.5 rounded-lg border border-[var(--input)] bg-[var(--background)] text-[var(--foreground)] placeholder:text-[var(--muted-foreground)] focus:outline-none focus:ring-2 focus:ring-[var(--ring)] text-base sm:text-sm"
               />
             </div>
-            <select
-              value={filterSource}
-              onChange={(e) => setFilterSource(e.target.value)}
-              className="px-3 py-2 rounded-lg border border-[var(--input)] bg-[var(--background)] text-[var(--foreground)] focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
-            >
-              <option value="">All Sources</option>
-              {sources.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name}
-                </option>
-              ))}
-            </select>
-            <select
-              value={filterStatus}
-              onChange={(e) => setFilterStatus(e.target.value)}
-              className="px-3 py-2 rounded-lg border border-[var(--input)] bg-[var(--background)] text-[var(--foreground)] focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
-            >
-              <option value="">All Status</option>
-              <option value="success">Success</option>
-              <option value="error">Error</option>
-              <option value="skipped">Skipped</option>
-            </select>
+            <div className="grid grid-cols-2 gap-2 sm:flex sm:gap-3">
+              <select
+                value={filterSource}
+                onChange={(e) => setFilterSource(e.target.value)}
+                className="w-full sm:w-auto px-3 py-2.5 rounded-lg border border-[var(--input)] bg-[var(--background)] text-[var(--foreground)] focus:outline-none focus:ring-2 focus:ring-[var(--ring)] text-base sm:text-sm"
+              >
+                <option value="">All Sources</option>
+                {sources.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name}
+                  </option>
+                ))}
+              </select>
+              <select
+                value={filterStatus}
+                onChange={(e) => setFilterStatus(e.target.value)}
+                className="w-full sm:w-auto px-3 py-2.5 rounded-lg border border-[var(--input)] bg-[var(--background)] text-[var(--foreground)] focus:outline-none focus:ring-2 focus:ring-[var(--ring)] text-base sm:text-sm"
+              >
+                <option value="">All Status</option>
+                <option value="success">Success</option>
+                <option value="error">Error</option>
+                <option value="skipped">Skipped</option>
+              </select>
+            </div>
           </div>
         </CardContent>
         <CardContent className="p-0">
           {loading ? (
-            <div className="flex items-center justify-center p-12">
+            <div className="flex items-center justify-center p-8 sm:p-12">
               <Loader2 className="h-8 w-8 animate-spin text-[var(--muted-foreground)]" />
             </div>
           ) : filteredLogs.length === 0 ? (
-            <p className="p-6 text-center text-[var(--muted-foreground)]">
+            <p className="p-6 sm:p-8 text-center text-[var(--muted-foreground)]">
               {search || filterSource || filterStatus
                 ? "No logs match your filters."
                 : "No scrape logs yet. Run a scraper to see activity here."}
@@ -181,10 +183,10 @@ export default function LogsPage() {
               <TableHeader>
                 <TableRow>
                   <TableHead className="w-10">Status</TableHead>
-                  <TableHead>Source</TableHead>
+                  <TableHead className="hidden sm:table-cell">Source</TableHead>
                   <TableHead>Message</TableHead>
-                  <TableHead>URL</TableHead>
-                  <TableHead>Time</TableHead>
+                  <TableHead className="hidden md:table-cell">URL</TableHead>
+                  <TableHead className="hidden lg:table-cell">Time</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -199,7 +201,7 @@ export default function LogsPage() {
                         <AlertCircle className="h-5 w-5 text-yellow-500" />
                       )}
                     </TableCell>
-                    <TableCell>
+                    <TableCell className="hidden sm:table-cell">
                       {log.sources ? (
                         <Badge variant="outline">{log.sources.name}</Badge>
                       ) : (
@@ -207,11 +209,16 @@ export default function LogsPage() {
                       )}
                     </TableCell>
                     <TableCell>
-                      <p className="truncate max-w-[300px]">
-                        {log.message || "-"}
-                      </p>
+                      <div>
+                        <p className="truncate max-w-[200px] sm:max-w-[300px]">
+                          {log.message || "-"}
+                        </p>
+                        <div className="sm:hidden text-xs text-[var(--muted-foreground)] mt-0.5">
+                          {log.sources?.name || "-"} • {formatDateTime(log.created_at)}
+                        </div>
+                      </div>
                     </TableCell>
-                    <TableCell>
+                    <TableCell className="hidden md:table-cell">
                       {log.url ? (
                         <a
                           href={log.url}
@@ -225,7 +232,7 @@ export default function LogsPage() {
                         <span className="text-[var(--muted-foreground)]">-</span>
                       )}
                     </TableCell>
-                    <TableCell className="whitespace-nowrap">
+                    <TableCell className="hidden lg:table-cell whitespace-nowrap">
                       {formatDateTime(log.created_at)}
                     </TableCell>
                   </TableRow>

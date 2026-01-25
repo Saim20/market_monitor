@@ -72,31 +72,31 @@ export default async function DashboardPage() {
   ];
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 sm:space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-[var(--foreground)]">
+        <h1 className="text-xl sm:text-2xl font-bold text-[var(--foreground)]">
           Dashboard
         </h1>
-        <p className="text-[var(--muted-foreground)]">
+        <p className="text-sm text-[var(--muted-foreground)]">
           Overview of your market monitoring system
         </p>
       </div>
 
       {/* Stats Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         {statCards.map((stat) => (
           <Card key={stat.title}>
-            <CardContent className="flex items-center gap-4 p-6">
+            <CardContent className="flex items-center gap-3 sm:gap-4 p-4 sm:p-6">
               <div
-                className={`p-3 rounded-lg bg-[var(--muted)] ${stat.color}`}
+                className={`p-2 sm:p-3 rounded-lg bg-[var(--muted)] ${stat.color}`}
               >
-                <stat.icon className="h-6 w-6" />
+                <stat.icon className="h-5 w-5 sm:h-6 sm:w-6" />
               </div>
               <div>
-                <p className="text-sm text-[var(--muted-foreground)]">
+                <p className="text-xs sm:text-sm text-[var(--muted-foreground)]">
                   {stat.title}
                 </p>
-                <p className="text-2xl font-bold text-[var(--foreground)]">
+                <p className="text-xl sm:text-2xl font-bold text-[var(--foreground)]">
                   {stat.value}
                 </p>
               </div>
@@ -108,11 +108,11 @@ export default async function DashboardPage() {
       {/* Recent Scrape Logs */}
       <Card>
         <CardHeader>
-          <CardTitle>Recent Scrape Activity</CardTitle>
+          <CardTitle className="text-base sm:text-lg">Recent Scrape Activity</CardTitle>
         </CardHeader>
         <CardContent className="p-0">
           {stats.recentLogs.length === 0 ? (
-            <p className="p-6 text-[var(--muted-foreground)]">
+            <p className="p-4 sm:p-6 text-sm text-[var(--muted-foreground)]">
               No scrape logs yet. Run a scraper to see activity here.
             </p>
           ) : (
@@ -120,14 +120,14 @@ export default async function DashboardPage() {
               {stats.recentLogs.map((log) => (
                 <div
                   key={log.id}
-                  className="flex items-center gap-4 px-6 py-3"
+                  className="flex items-center gap-3 sm:gap-4 px-4 sm:px-6 py-3"
                 >
                   {log.status === "success" ? (
-                    <CheckCircle className="h-5 w-5 text-green-500" />
+                    <CheckCircle className="h-4 w-4 sm:h-5 sm:w-5 text-green-500 flex-shrink-0" />
                   ) : log.status === "error" ? (
-                    <XCircle className="h-5 w-5 text-red-500" />
+                    <XCircle className="h-4 w-4 sm:h-5 sm:w-5 text-red-500 flex-shrink-0" />
                   ) : (
-                    <AlertCircle className="h-5 w-5 text-yellow-500" />
+                    <AlertCircle className="h-4 w-4 sm:h-5 sm:w-5 text-yellow-500 flex-shrink-0" />
                   )}
                   <div className="flex-1 min-w-0">
                     <p className="text-sm text-[var(--foreground)] truncate">
@@ -145,6 +145,7 @@ export default async function DashboardPage() {
                         ? "destructive"
                         : "warning"
                     }
+                    className="text-xs hidden sm:inline-flex"
                   >
                     {log.status}
                   </Badge>

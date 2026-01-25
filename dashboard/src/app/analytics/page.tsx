@@ -241,12 +241,12 @@ export default function AnalyticsPage() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 sm:space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-[var(--foreground)]">
+        <h1 className="text-xl sm:text-2xl font-bold text-[var(--foreground)]">
           Analytics
         </h1>
-        <p className="text-[var(--muted-foreground)]">
+        <p className="text-sm text-[var(--muted-foreground)]">
           Price trends and inflation analysis
         </p>
       </div>
@@ -255,28 +255,28 @@ export default function AnalyticsPage() {
       {overallInflation && (
         <Card>
           <CardHeader>
-            <CardTitle>Overall Price Change (30-day comparison)</CardTitle>
+            <CardTitle className="text-base sm:text-lg">Overall Price Change (30-day comparison)</CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="flex items-center gap-4">
+            <div className="grid grid-cols-2 sm:flex sm:items-center gap-4">
               <div className="flex-1">
-                <p className="text-sm text-[var(--muted-foreground)]">
-                  Previous Period Avg
+                <p className="text-xs sm:text-sm text-[var(--muted-foreground)]">
+                  Previous Period
                 </p>
-                <p className="text-xl font-bold">
+                <p className="text-lg sm:text-xl font-bold">
                   {formatPrice(overallInflation.oldAvg)}
                 </p>
               </div>
               <div className="flex-1">
-                <p className="text-sm text-[var(--muted-foreground)]">
-                  Current Period Avg
+                <p className="text-xs sm:text-sm text-[var(--muted-foreground)]">
+                  Current Period
                 </p>
-                <p className="text-xl font-bold">
+                <p className="text-lg sm:text-xl font-bold">
                   {formatPrice(overallInflation.newAvg)}
                 </p>
               </div>
-              <div className="flex-1">
-                <p className="text-sm text-[var(--muted-foreground)]">Change</p>
+              <div className="flex-1 col-span-2 sm:col-span-1 pt-2 sm:pt-0 border-t sm:border-t-0 border-[var(--border)]">
+                <p className="text-xs sm:text-sm text-[var(--muted-foreground)]">Change</p>
                 <div className="flex items-center gap-2">
                   {overallInflation.changePercent > 0 ? (
                     <TrendingUp className="h-5 w-5 text-red-500" />
@@ -286,7 +286,7 @@ export default function AnalyticsPage() {
                     <Minus className="h-5 w-5 text-gray-500" />
                   )}
                   <p
-                    className={`text-xl font-bold ${
+                    className={`text-lg sm:text-xl font-bold ${
                       overallInflation.changePercent > 0
                         ? "text-red-500"
                         : overallInflation.changePercent < 0
@@ -307,26 +307,26 @@ export default function AnalyticsPage() {
       {/* Category Inflation */}
       <Card>
         <CardHeader>
-          <CardTitle>Category Price Changes (30-day comparison)</CardTitle>
+          <CardTitle className="text-base sm:text-lg">Category Price Changes (30-day comparison)</CardTitle>
         </CardHeader>
         <CardContent>
           {categoryInflation.length === 0 ? (
-            <p className="text-[var(--muted-foreground)]">
+            <p className="text-[var(--muted-foreground)] text-sm">
               Not enough data to calculate inflation. Need price data from at least 30 days.
             </p>
           ) : (
-            <div className="space-y-3">
+            <div className="space-y-2 sm:space-y-3">
               {categoryInflation.map((cat) => (
                 <div
                   key={cat.name}
-                  className="flex items-center justify-between p-3 rounded-lg bg-[var(--muted)]"
+                  className="flex flex-col sm:flex-row sm:items-center justify-between p-3 rounded-lg bg-[var(--muted)] gap-2"
                 >
-                  <span className="font-medium">{cat.name}</span>
-                  <div className="flex items-center gap-4">
-                    <span className="text-sm text-[var(--muted-foreground)]">
+                  <span className="font-medium text-sm sm:text-base">{cat.name}</span>
+                  <div className="flex items-center justify-between sm:justify-end gap-4">
+                    <span className="text-xs sm:text-sm text-[var(--muted-foreground)]">
                       {formatPrice(cat.oldPrice)} → {formatPrice(cat.newPrice)}
                     </span>
-                    <div className="flex items-center gap-1 min-w-[80px] justify-end">
+                    <div className="flex items-center gap-1 min-w-[70px] sm:min-w-[80px] justify-end">
                       {cat.changePercent > 0 ? (
                         <TrendingUp className="h-4 w-4 text-red-500" />
                       ) : cat.changePercent < 0 ? (
@@ -335,7 +335,7 @@ export default function AnalyticsPage() {
                         <Minus className="h-4 w-4 text-gray-500" />
                       )}
                       <span
-                        className={`font-medium ${
+                        className={`font-medium text-sm ${
                           cat.changePercent > 0
                             ? "text-red-500"
                             : cat.changePercent < 0
@@ -358,15 +358,15 @@ export default function AnalyticsPage() {
       {/* Item Price History */}
       <Card>
         <CardHeader>
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <CardTitle>Price History</CardTitle>
-            <div className="flex gap-4">
+          <div className="flex flex-col gap-4">
+            <CardTitle className="text-base sm:text-lg">Price History</CardTitle>
+            <div className="flex flex-col sm:flex-row gap-3 sm:gap-4">
               <Select
                 options={itemOptions}
                 value={selectedItem}
                 onChange={(e) => setSelectedItem(e.target.value)}
                 placeholder="Select an item"
-                className="w-64"
+                className="w-full sm:w-64"
               />
               <Select
                 options={timeRangeOptions}
@@ -374,54 +374,57 @@ export default function AnalyticsPage() {
                 onChange={(e) =>
                   setTimeRange(e.target.value as "7d" | "30d" | "90d" | "all")
                 }
-                className="w-40"
+                className="w-full sm:w-40"
               />
             </div>
           </div>
         </CardHeader>
         <CardContent>
           {!selectedItem ? (
-            <p className="text-[var(--muted-foreground)] text-center py-12">
+            <p className="text-[var(--muted-foreground)] text-center py-8 sm:py-12 text-sm">
               Select an item to view its price history
             </p>
           ) : priceLoading ? (
-            <div className="flex items-center justify-center py-12">
+            <div className="flex items-center justify-center py-8 sm:py-12">
               <Loader2 className="h-8 w-8 animate-spin text-[var(--muted-foreground)]" />
             </div>
           ) : priceHistory.length === 0 ? (
-            <p className="text-[var(--muted-foreground)] text-center py-12">
+            <p className="text-[var(--muted-foreground)] text-center py-8 sm:py-12 text-sm">
               No price data available for this item
             </p>
           ) : (
-            <div className="h-80">
+            <div className="h-64 sm:h-80 -mx-2 sm:mx-0">
               <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={priceHistory}>
+                <LineChart data={priceHistory} margin={{ left: -10, right: 10 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
                   <XAxis
                     dataKey="date"
                     stroke="var(--muted-foreground)"
-                    fontSize={12}
+                    fontSize={10}
+                    tickMargin={8}
                   />
                   <YAxis
                     stroke="var(--muted-foreground)"
-                    fontSize={12}
+                    fontSize={10}
                     tickFormatter={(value) => `৳${value}`}
+                    width={50}
                   />
                   <Tooltip
                     contentStyle={{
                       backgroundColor: "var(--card)",
                       border: "1px solid var(--border)",
                       borderRadius: "8px",
+                      fontSize: "12px",
                     }}
                     formatter={(value: number) => [formatPrice(value), "Price"]}
                   />
-                  <Legend />
+                  <Legend wrapperStyle={{ fontSize: "12px" }} />
                   <Line
                     type="monotone"
                     dataKey="price"
                     stroke="var(--primary)"
                     strokeWidth={2}
-                    dot={{ fill: "var(--primary)", strokeWidth: 2 }}
+                    dot={{ fill: "var(--primary)", strokeWidth: 2, r: 3 }}
                     name="Normalized Price"
                   />
                 </LineChart>

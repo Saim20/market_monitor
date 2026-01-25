@@ -203,15 +203,15 @@ export default function ItemsPage() {
   const canCreate = sources.length > 0 && brands.length > 0 && subcategories.length > 0;
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between">
+    <div className="space-y-4 sm:space-y-6">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-[var(--foreground)]">Items</h1>
-          <p className="text-[var(--muted-foreground)]">
+          <h1 className="text-xl sm:text-2xl font-bold text-[var(--foreground)]">Items</h1>
+          <p className="text-sm text-[var(--muted-foreground)]">
             Manage products to scrape
           </p>
         </div>
-        <Button onClick={openCreateModal} disabled={!canCreate}>
+        <Button onClick={openCreateModal} disabled={!canCreate} className="w-full sm:w-auto">
           <Plus className="h-4 w-4 mr-2" />
           Add Item
         </Button>
@@ -219,7 +219,7 @@ export default function ItemsPage() {
 
       {!canCreate && !loading && (
         <Card>
-          <CardContent className="p-6 text-center text-[var(--muted-foreground)]">
+          <CardContent className="p-6 sm:p-8 text-center text-[var(--muted-foreground)]">
             You need to create sources, brands, and subcategories before adding items.
           </CardContent>
         </Card>
@@ -227,60 +227,62 @@ export default function ItemsPage() {
 
       {canCreate && (
         <Card>
-          <CardContent className="p-4 border-b border-[var(--border)]">
-            <div className="flex flex-wrap gap-4">
-              <div className="relative flex-1 min-w-[200px]">
+          <CardContent className="p-3 sm:p-4 border-b border-[var(--border)]">
+            <div className="flex flex-col gap-3">
+              <div className="relative flex-1">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[var(--muted-foreground)]" />
                 <input
                   type="text"
                   placeholder="Search items..."
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  className="w-full pl-10 pr-4 py-2 rounded-lg border border-[var(--input)] bg-[var(--background)] text-[var(--foreground)] placeholder:text-[var(--muted-foreground)] focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
+                  className="w-full pl-10 pr-4 py-2.5 rounded-lg border border-[var(--input)] bg-[var(--background)] text-[var(--foreground)] placeholder:text-[var(--muted-foreground)] focus:outline-none focus:ring-2 focus:ring-[var(--ring)] text-base sm:text-sm"
                 />
               </div>
-              <select
-                value={filterSource}
-                onChange={(e) => setFilterSource(e.target.value)}
-                className="px-3 py-2 rounded-lg border border-[var(--input)] bg-[var(--background)] text-[var(--foreground)] focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
-              >
-                <option value="">All Sources</option>
-                {sources.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.name}
-                  </option>
-                ))}
-              </select>
-              <select
-                value={filterCategory}
-                onChange={(e) => setFilterCategory(e.target.value)}
-                className="px-3 py-2 rounded-lg border border-[var(--input)] bg-[var(--background)] text-[var(--foreground)] focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
-              >
-                <option value="">All Categories</option>
-                {categories.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
-              </select>
-              <select
-                value={filterActive}
-                onChange={(e) => setFilterActive(e.target.value)}
-                className="px-3 py-2 rounded-lg border border-[var(--input)] bg-[var(--background)] text-[var(--foreground)] focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
-              >
-                <option value="all">All Status</option>
-                <option value="active">Active</option>
-                <option value="inactive">Inactive</option>
-              </select>
+              <div className="grid grid-cols-2 sm:flex gap-2 sm:gap-3">
+                <select
+                  value={filterSource}
+                  onChange={(e) => setFilterSource(e.target.value)}
+                  className="w-full sm:w-auto px-3 py-2.5 rounded-lg border border-[var(--input)] bg-[var(--background)] text-[var(--foreground)] focus:outline-none focus:ring-2 focus:ring-[var(--ring)] text-base sm:text-sm"
+                >
+                  <option value="">All Sources</option>
+                  {sources.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.name}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  value={filterCategory}
+                  onChange={(e) => setFilterCategory(e.target.value)}
+                  className="w-full sm:w-auto px-3 py-2.5 rounded-lg border border-[var(--input)] bg-[var(--background)] text-[var(--foreground)] focus:outline-none focus:ring-2 focus:ring-[var(--ring)] text-base sm:text-sm"
+                >
+                  <option value="">All Categories</option>
+                  {categories.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  value={filterActive}
+                  onChange={(e) => setFilterActive(e.target.value)}
+                  className="w-full sm:w-auto col-span-2 sm:col-span-1 px-3 py-2.5 rounded-lg border border-[var(--input)] bg-[var(--background)] text-[var(--foreground)] focus:outline-none focus:ring-2 focus:ring-[var(--ring)] text-base sm:text-sm"
+                >
+                  <option value="all">All Status</option>
+                  <option value="active">Active</option>
+                  <option value="inactive">Inactive</option>
+                </select>
+              </div>
             </div>
           </CardContent>
           <CardContent className="p-0">
             {loading ? (
-              <div className="flex items-center justify-center p-12">
+              <div className="flex items-center justify-center p-8 sm:p-12">
                 <Loader2 className="h-8 w-8 animate-spin text-[var(--muted-foreground)]" />
               </div>
             ) : filteredItems.length === 0 ? (
-              <p className="p-6 text-center text-[var(--muted-foreground)]">
+              <p className="p-6 sm:p-8 text-center text-[var(--muted-foreground)]">
                 {search || filterSource || filterCategory || filterActive !== "all"
                   ? "No items match your filters."
                   : "No items yet."}
@@ -289,13 +291,13 @@ export default function ItemsPage() {
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Active</TableHead>
+                    <TableHead className="w-14">Active</TableHead>
                     <TableHead>Brand / Variety</TableHead>
-                    <TableHead>Category</TableHead>
-                    <TableHead>Source</TableHead>
-                    <TableHead>URL</TableHead>
-                    <TableHead>Created</TableHead>
-                    <TableHead className="w-24">Actions</TableHead>
+                    <TableHead className="hidden md:table-cell">Category</TableHead>
+                    <TableHead className="hidden sm:table-cell">Source</TableHead>
+                    <TableHead className="hidden lg:table-cell">URL</TableHead>
+                    <TableHead className="hidden xl:table-cell">Created</TableHead>
+                    <TableHead className="w-20 sm:w-24">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -318,9 +320,15 @@ export default function ItemsPage() {
                               ({item.variety})
                             </span>
                           )}
+                          <div className="md:hidden text-xs text-[var(--muted-foreground)] mt-0.5">
+                            {item.subcategories.categories.name} → {item.subcategories.name}
+                          </div>
+                          <div className="sm:hidden text-xs mt-0.5">
+                            <Badge variant="outline" className="text-xs">{item.sources.name}</Badge>
+                          </div>
                         </div>
                       </TableCell>
-                      <TableCell>
+                      <TableCell className="hidden md:table-cell">
                         <div className="text-sm">
                           <span className="text-[var(--muted-foreground)]">
                             {item.subcategories.categories.name}
@@ -329,10 +337,10 @@ export default function ItemsPage() {
                           <span>{item.subcategories.name}</span>
                         </div>
                       </TableCell>
-                      <TableCell>
+                      <TableCell className="hidden sm:table-cell">
                         <Badge variant="outline">{item.sources.name}</Badge>
                       </TableCell>
-                      <TableCell>
+                      <TableCell className="hidden lg:table-cell">
                         <a
                           href={item.url}
                           target="_blank"
@@ -343,19 +351,19 @@ export default function ItemsPage() {
                           <span className="truncate">{item.url}</span>
                         </a>
                       </TableCell>
-                      <TableCell>{formatDate(item.created_at)}</TableCell>
+                      <TableCell className="hidden xl:table-cell">{formatDate(item.created_at)}</TableCell>
                       <TableCell>
-                        <div className="flex items-center gap-1">
+                        <div className="flex items-center gap-0.5 sm:gap-1">
                           <Button
                             variant="ghost"
-                            size="sm"
+                            size="icon"
                             onClick={() => openEditModal(item)}
                           >
                             <Pencil className="h-4 w-4" />
                           </Button>
                           <Button
                             variant="ghost"
-                            size="sm"
+                            size="icon"
                             onClick={() => handleDelete(item.id)}
                           >
                             <Trash2 className="h-4 w-4 text-[var(--destructive)]" />
@@ -437,15 +445,16 @@ export default function ItemsPage() {
               Active (will be scraped)
             </label>
           </div>
-          <div className="flex justify-end gap-3 pt-4">
+          <div className="flex flex-col-reverse sm:flex-row justify-end gap-3 pt-4">
             <Button
               type="button"
               variant="outline"
               onClick={() => setIsModalOpen(false)}
+              className="w-full sm:w-auto"
             >
               Cancel
             </Button>
-            <Button type="submit" disabled={saving}>
+            <Button type="submit" disabled={saving} className="w-full sm:w-auto">
               {saving && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
               {editingItem ? "Update" : "Create"}
             </Button>
