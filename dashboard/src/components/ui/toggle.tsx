@@ -18,16 +18,18 @@ export function Toggle({ checked, onChange, disabled, className }: ToggleProps) 
       disabled={disabled}
       onClick={() => onChange(!checked)}
       className={cn(
-        "relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-[var(--ring)] focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed",
-        checked ? "bg-[var(--primary)]" : "bg-[var(--muted)]",
+        "relative inline-flex h-5 w-9 items-center rounded-full transition-all duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:opacity-50 disabled:cursor-not-allowed shadow-sm",
+        checked ? "bg-primary" : "bg-muted",
         className
       )}
+      style={{ boxShadow: 'var(--shadow-sm)' }}
     >
       <span
         className={cn(
-          "inline-block h-4 w-4 transform rounded-full bg-white transition-transform shadow-sm",
-          checked ? "translate-x-6" : "translate-x-1"
+          "inline-block h-3.5 w-3.5 rounded-full bg-white transition-transform shadow-md",
+          checked ? "translate-x-5" : "translate-x-0.5"
         )}
+        style={{ boxShadow: 'var(--shadow-md)' }}
       />
     </button>
   );

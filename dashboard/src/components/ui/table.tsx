@@ -10,39 +10,29 @@ interface TableProps {
 
 export function Table({ children, className }: TableProps) {
   return (
-    <div className="overflow-x-auto -mx-4 sm:mx-0">
-      <div className="inline-block min-w-full align-middle">
-        <table className={cn("min-w-full text-sm", className)}>{children}</table>
-      </div>
+    <div className="overflow-x-auto">
+      <table className={cn("w-full text-sm", className)}>
+        {children}
+      </table>
     </div>
   );
 }
 
 export function TableHeader({ children, className }: TableProps) {
   return (
-    <thead
-      className={cn(
-        "bg-[var(--muted)] border-b border-[var(--border)]",
-        className
-      )}
-    >
+    <thead className={cn("text-xs text-muted-foreground uppercase tracking-wide", className)}>
       {children}
     </thead>
   );
 }
 
 export function TableBody({ children, className }: TableProps) {
-  return <tbody className={cn("divide-y divide-[var(--border)]", className)}>{children}</tbody>;
+  return <tbody className={cn("", className)}>{children}</tbody>;
 }
 
 export function TableRow({ children, className }: TableProps) {
   return (
-    <tr
-      className={cn(
-        "hover:bg-[var(--muted)]/50 transition-colors",
-        className
-      )}
-    >
+    <tr className={cn("hover:bg-muted/30 transition-all duration-200 hover:shadow-sm", className)}>
       {children}
     </tr>
   );
@@ -58,7 +48,7 @@ export function TableHead({
   return (
     <th
       className={cn(
-        "px-3 sm:px-4 py-3 text-left text-xs font-medium text-[var(--muted-foreground)] uppercase tracking-wider whitespace-nowrap",
+        "px-6 py-4 text-left font-medium",
         className
       )}
     >
@@ -67,15 +57,9 @@ export function TableHead({
   );
 }
 
-export function TableCell({
-  children,
-  className,
-}: {
-  children: ReactNode;
-  className?: string;
-}) {
+export function TableCell({ children, className }: TableProps) {
   return (
-    <td className={cn("px-3 sm:px-4 py-3 sm:py-4 text-[var(--foreground)]", className)}>
+    <td className={cn("px-6 py-4 text-foreground", className)}>
       {children}
     </td>
   );

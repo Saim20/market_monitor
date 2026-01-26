@@ -110,6 +110,7 @@ export type Database = {
           created_at: string | null
           id: string
           is_active: boolean | null
+          processing: string | null
           source_id: string
           subcategory_id: string
           url: string
@@ -120,6 +121,7 @@ export type Database = {
           created_at?: string | null
           id?: string
           is_active?: boolean | null
+          processing?: string | null
           source_id: string
           subcategory_id: string
           url: string
@@ -130,6 +132,7 @@ export type Database = {
           created_at?: string | null
           id?: string
           is_active?: boolean | null
+          processing?: string | null
           source_id?: string
           subcategory_id?: string
           url?: string
@@ -445,5 +448,3 @@ export const Constants = {
     Enums: {},
   },
 } as const
-
-

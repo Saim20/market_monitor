@@ -6,7 +6,7 @@ import type { Subcategory } from "@/lib";
 import type { Category } from "@/lib";
 import type { Brand } from "@/lib";
 import type { Source } from "@/lib";
-import { Card, CardContent } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
@@ -22,12 +22,16 @@ import {
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { formatDate } from "@/lib/utils";
-import { Plus, Pencil, Trash2, Loader2, Search, Filter, ExternalLink } from "lucide-react";
+import { Plus, Pencil, Trash2, Package, ExternalLink } from "lucide-react";
+import { EmptyState } from "@/components/ui/empty-state";
+import { SearchInput } from "@/components/ui/search-input";
+import { Loading } from "@/components/ui/spinner";
 
 type ItemWithRelations = {
   id: string;
   url: string;
   variety: string | null;
+  processing: string | null;
   source_id: string;
   brand_id: string;
   subcategory_id: string;
@@ -57,6 +61,7 @@ export default function ItemsPage() {
   const [formData, setFormData] = useState({
     url: "",
     variety: "",
+    processing: "",
     source_id: "",
     brand_id: "",
     subcategory_id: "",
@@ -76,6 +81,7 @@ export default function ItemsPage() {
         (item) =>
           item.url.toLowerCase().includes(search.toLowerCase()) ||
           item.variety?.toLowerCase().includes(search.toLowerCase()) ||
+          item.processing?.toLowerCase().includes(search.toLowerCase()) ||
           item.brands.name.toLowerCase().includes(search.toLowerCase())
       );
     }
@@ -132,6 +138,7 @@ export default function ItemsPage() {
     setFormData({
       url: "",
       variety: "",
+      processing: "",
       source_id: sources[0]?.id || "",
       brand_id: brands[0]?.id || "",
       subcategory_id: subcategories[0]?.id || "",
@@ -145,6 +152,7 @@ export default function ItemsPage() {
     setFormData({
       url: item.url,
       variety: item.variety || "",
+      processing: item.processing || "",
       source_id: item.source_id,
       brand_id: item.brand_id,
       subcategory_id: item.subcategory_id,
@@ -160,6 +168,7 @@ export default function ItemsPage() {
     const data = {
       ...formData,
       variety: formData.variety || null,
+      processing: formData.processing || null,
     };
 
     if (editingItem) {
@@ -203,47 +212,47 @@ export default function ItemsPage() {
   const canCreate = sources.length > 0 && brands.length > 0 && subcategories.length > 0;
 
   return (
-    <div className="space-y-4 sm:space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-xl sm:text-2xl font-bold text-[var(--foreground)]">Items</h1>
-          <p className="text-sm text-[var(--muted-foreground)]">
-            Manage products to scrape
+    <div className="space-y-8">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-6">
+        <div className="space-y-2">
+          <h1 className="text-2xl font-semibold text-foreground">Items</h1>
+          <p className="text-sm text-muted-foreground">
+            Manage products to scrape across all sources
           </p>
         </div>
-        <Button onClick={openCreateModal} disabled={!canCreate} className="w-full sm:w-auto">
-          <Plus className="h-4 w-4 mr-2" />
+        <Button onClick={openCreateModal} disabled={!canCreate} size="sm">
+          <Plus className="h-4 w-4" />
           Add Item
         </Button>
       </div>
 
       {!canCreate && !loading && (
         <Card>
-          <CardContent className="p-6 sm:p-8 text-center text-[var(--muted-foreground)]">
-            You need to create sources, brands, and subcategories before adding items.
+          <CardContent className="p-0">
+            <EmptyState
+              icon={Package}
+              title="Setup Required"
+              description="You need to create sources, brands, and subcategories before adding items."
+              className="py-12"
+            />
           </CardContent>
         </Card>
       )}
 
       {canCreate && (
         <Card>
-          <CardContent className="p-3 sm:p-4 border-b border-[var(--border)]">
-            <div className="flex flex-col gap-3">
-              <div className="relative flex-1">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[var(--muted-foreground)]" />
-                <input
-                  type="text"
-                  placeholder="Search items..."
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  className="w-full pl-10 pr-4 py-2.5 rounded-lg border border-[var(--input)] bg-[var(--background)] text-[var(--foreground)] placeholder:text-[var(--muted-foreground)] focus:outline-none focus:ring-2 focus:ring-[var(--ring)] text-base sm:text-sm"
-                />
-              </div>
-              <div className="grid grid-cols-2 sm:flex gap-2 sm:gap-3">
+          <CardHeader className="pb-5">
+            <div className="flex flex-col gap-4">
+              <SearchInput
+                placeholder="Search items..."
+                onSearch={setSearch}
+                className="w-full"
+              />
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <select
                   value={filterSource}
                   onChange={(e) => setFilterSource(e.target.value)}
-                  className="w-full sm:w-auto px-3 py-2.5 rounded-lg border border-[var(--input)] bg-[var(--background)] text-[var(--foreground)] focus:outline-none focus:ring-2 focus:ring-[var(--ring)] text-base sm:text-sm"
+                  className="flex h-9 w-full rounded-lg bg-input px-3 py-2 text-sm text-foreground transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-1 focus:ring-offset-background"
                 >
                   <option value="">All Sources</option>
                   {sources.map((s) => (
@@ -255,7 +264,7 @@ export default function ItemsPage() {
                 <select
                   value={filterCategory}
                   onChange={(e) => setFilterCategory(e.target.value)}
-                  className="w-full sm:w-auto px-3 py-2.5 rounded-lg border border-[var(--input)] bg-[var(--background)] text-[var(--foreground)] focus:outline-none focus:ring-2 focus:ring-[var(--ring)] text-base sm:text-sm"
+                  className="flex h-9 w-full rounded-lg bg-input px-3 py-2 text-sm text-foreground transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-1 focus:ring-offset-background"
                 >
                   <option value="">All Categories</option>
                   {categories.map((c) => (
@@ -267,7 +276,7 @@ export default function ItemsPage() {
                 <select
                   value={filterActive}
                   onChange={(e) => setFilterActive(e.target.value)}
-                  className="w-full sm:w-auto col-span-2 sm:col-span-1 px-3 py-2.5 rounded-lg border border-[var(--input)] bg-[var(--background)] text-[var(--foreground)] focus:outline-none focus:ring-2 focus:ring-[var(--ring)] text-base sm:text-sm"
+                  className="flex h-9 w-full rounded-lg bg-input px-3 py-2 text-sm text-foreground transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-1 focus:ring-offset-background"
                 >
                   <option value="all">All Status</option>
                   <option value="active">Active</option>
@@ -275,29 +284,27 @@ export default function ItemsPage() {
                 </select>
               </div>
             </div>
-          </CardContent>
+          </CardHeader>
           <CardContent className="p-0">
             {loading ? (
-              <div className="flex items-center justify-center p-8 sm:p-12">
-                <Loader2 className="h-8 w-8 animate-spin text-[var(--muted-foreground)]" />
-              </div>
+              <Loading text="Loading items..." />
             ) : filteredItems.length === 0 ? (
-              <p className="p-6 sm:p-8 text-center text-[var(--muted-foreground)]">
-                {search || filterSource || filterCategory || filterActive !== "all"
-                  ? "No items match your filters."
-                  : "No items yet."}
-              </p>
+              <EmptyState
+                icon={Package}
+                title={search || filterSource || filterCategory || filterActive !== "all" ? "No items match your filters" : "No items yet"}
+                description={search || filterSource || filterCategory || filterActive !== "all" ? "Try adjusting your filters." : "Add your first item to get started."}
+              />
             ) : (
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead className="w-14">Active</TableHead>
+                    <TableHead className="w-16">Active</TableHead>
                     <TableHead>Brand / Variety</TableHead>
+                    <TableHead className="hidden lg:table-cell">Processing</TableHead>
                     <TableHead className="hidden md:table-cell">Category</TableHead>
                     <TableHead className="hidden sm:table-cell">Source</TableHead>
-                    <TableHead className="hidden lg:table-cell">URL</TableHead>
-                    <TableHead className="hidden xl:table-cell">Created</TableHead>
-                    <TableHead className="w-20 sm:w-24">Actions</TableHead>
+                    <TableHead className="hidden xl:table-cell">URL</TableHead>
+                    <TableHead className="w-20">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -315,45 +322,38 @@ export default function ItemsPage() {
                         <div>
                           <span className="font-medium">{item.brands.name}</span>
                           {item.variety && (
-                            <span className="text-[var(--muted-foreground)]">
-                              {" "}
-                              ({item.variety})
-                            </span>
+                            <span className="text-muted-foreground"> ({item.variety})</span>
                           )}
-                          <div className="md:hidden text-xs text-[var(--muted-foreground)] mt-0.5">
-                            {item.subcategories.categories.name} → {item.subcategories.name}
-                          </div>
-                          <div className="sm:hidden text-xs mt-0.5">
-                            <Badge variant="outline" className="text-xs">{item.sources.name}</Badge>
-                          </div>
                         </div>
-                      </TableCell>
-                      <TableCell className="hidden md:table-cell">
-                        <div className="text-sm">
-                          <span className="text-[var(--muted-foreground)]">
-                            {item.subcategories.categories.name}
-                          </span>
-                          <span className="mx-1">→</span>
-                          <span>{item.subcategories.name}</span>
-                        </div>
-                      </TableCell>
-                      <TableCell className="hidden sm:table-cell">
-                        <Badge variant="outline">{item.sources.name}</Badge>
                       </TableCell>
                       <TableCell className="hidden lg:table-cell">
+                        {item.processing ? (
+                          <Badge variant="secondary">{item.processing}</Badge>
+                        ) : (
+                          <span className="text-muted-foreground">—</span>
+                        )}
+                      </TableCell>
+                      <TableCell className="hidden md:table-cell">
+                        <span className="text-muted-foreground text-sm">
+                          {item.subcategories.categories.name} → {item.subcategories.name}
+                        </span>
+                      </TableCell>
+                      <TableCell className="hidden sm:table-cell">
+                        <Badge variant="secondary">{item.sources.name}</Badge>
+                      </TableCell>
+                      <TableCell className="hidden xl:table-cell">
                         <a
                           href={item.url}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="flex items-center gap-1 text-[var(--primary)] hover:underline text-sm truncate max-w-[200px]"
+                          className="flex items-center gap-1 text-primary hover:underline text-sm truncate max-w-[180px]"
                         >
-                          <ExternalLink className="h-3 w-3 flex-shrink-0" />
+                          <ExternalLink className="h-3 w-3 shrink-0" />
                           <span className="truncate">{item.url}</span>
                         </a>
                       </TableCell>
-                      <TableCell className="hidden xl:table-cell">{formatDate(item.created_at)}</TableCell>
                       <TableCell>
-                        <div className="flex items-center gap-0.5 sm:gap-1">
+                        <div className="flex items-center gap-1">
                           <Button
                             variant="ghost"
                             size="icon"
@@ -366,7 +366,7 @@ export default function ItemsPage() {
                             size="icon"
                             onClick={() => handleDelete(item.id)}
                           >
-                            <Trash2 className="h-4 w-4 text-[var(--destructive)]" />
+                            <Trash2 className="h-4 w-4 text-red-400" />
                           </Button>
                         </div>
                       </TableCell>
@@ -432,30 +432,42 @@ export default function ItemsPage() {
             onChange={(e) =>
               setFormData({ ...formData, variety: e.target.value })
             }
-            placeholder="e.g., Miniket, Red, Brown"
+            placeholder="e.g., Hilsa, Rohu, Miniket"
           />
-          <div className="flex items-center gap-3">
+          <Input
+            label="Processing (optional)"
+            id="processing"
+            value={formData.processing}
+            onChange={(e) =>
+              setFormData({ ...formData, processing: e.target.value })
+            }
+            placeholder="e.g., Cut, Whole, Filleted"
+          />
+          <div className="flex items-center gap-3 p-3 rounded-lg bg-muted/30">
             <Toggle
               checked={formData.is_active}
               onChange={(checked) =>
                 setFormData({ ...formData, is_active: checked })
               }
             />
-            <label className="text-sm text-[var(--foreground)]">
-              Active (will be scraped)
-            </label>
+            <div>
+              <label className="text-sm font-medium text-foreground">
+                Active
+              </label>
+              <p className="text-xs text-muted-foreground">
+                Include in scraping operations
+              </p>
+            </div>
           </div>
-          <div className="flex flex-col-reverse sm:flex-row justify-end gap-3 pt-4">
+          <div className="flex justify-end gap-2 pt-2">
             <Button
               type="button"
-              variant="outline"
+              variant="ghost"
               onClick={() => setIsModalOpen(false)}
-              className="w-full sm:w-auto"
             >
               Cancel
             </Button>
-            <Button type="submit" disabled={saving} className="w-full sm:w-auto">
-              {saving && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+            <Button type="submit" isLoading={saving} disabled={saving}>
               {editingItem ? "Update" : "Create"}
             </Button>
           </div>

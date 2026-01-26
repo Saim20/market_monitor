@@ -3,10 +3,12 @@
 import { useState, useEffect } from "react";
 import { supabase } from "@/lib/supabase";
 import type { Source } from "@/lib";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Modal } from "@/components/ui/modal";
+import { Loading } from "@/components/ui/spinner";
+import { EmptyState } from "@/components/ui/empty-state";
 import {
   Table,
   TableHeader,
@@ -16,7 +18,7 @@ import {
   TableCell,
 } from "@/components/ui/table";
 import { formatDate } from "@/lib/utils";
-import { Plus, Pencil, Trash2, Loader2 } from "lucide-react";
+import { Plus, Pencil, Trash2, Globe } from "lucide-react";
 
 export default function SourcesPage() {
   const [sources, setSources] = useState<Source[]>([]);
@@ -85,18 +87,16 @@ export default function SourcesPage() {
   }
 
   return (
-    <div className="space-y-4 sm:space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-xl sm:text-2xl font-bold text-[var(--foreground)]">
-            Sources
-          </h1>
-          <p className="text-sm text-[var(--muted-foreground)]">
+    <div className="space-y-8">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-6">
+        <div className="space-y-2">
+          <h1 className="text-2xl font-semibold text-foreground">Sources</h1>
+          <p className="text-sm text-muted-foreground">
             Manage e-commerce sources for scraping
           </p>
         </div>
-        <Button onClick={openCreateModal} className="w-full sm:w-auto">
-          <Plus className="h-4 w-4 mr-2" />
+        <Button onClick={openCreateModal} size="sm">
+          <Plus className="h-4 w-4" />
           Add Source
         </Button>
       </div>
@@ -104,22 +104,23 @@ export default function SourcesPage() {
       <Card>
         <CardContent className="p-0">
           {loading ? (
-            <div className="flex items-center justify-center p-8 sm:p-12">
-              <Loader2 className="h-8 w-8 animate-spin text-[var(--muted-foreground)]" />
-            </div>
+            <Loading text="Loading sources..." />
           ) : sources.length === 0 ? (
-            <p className="p-6 sm:p-8 text-center text-[var(--muted-foreground)]">
-              No sources yet. Add one to get started.
-            </p>
+            <EmptyState
+              icon={Globe}
+              title="No sources yet"
+              description="Add your first source to start scraping."
+              className="py-12"
+            />
           ) : (
             <Table>
               <TableHeader>
                 <TableRow>
                   <TableHead>Name</TableHead>
                   <TableHead>Base URL</TableHead>
-                  <TableHead>Spider Name</TableHead>
-                  <TableHead className="hidden sm:table-cell">Created</TableHead>
-                  <TableHead className="w-20 sm:w-24">Actions</TableHead>
+                  <TableHead className="hidden sm:table-cell">Spider</TableHead>
+                  <TableHead className="hidden md:table-cell">Created</TableHead>
+                  <TableHead className="w-20">Actions</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -131,19 +132,21 @@ export default function SourcesPage() {
                         href={source.base_url}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="text-[var(--primary)] hover:underline text-sm truncate block max-w-[150px] sm:max-w-none"
+                        className="text-primary hover:underline text-sm truncate block max-w-[150px]"
                       >
                         {source.base_url}
                       </a>
                     </TableCell>
-                    <TableCell>
-                      <code className="px-2 py-0.5 bg-[var(--muted)] rounded text-xs sm:text-sm">
+                    <TableCell className="hidden sm:table-cell">
+                      <code className="text-xs text-muted-foreground">
                         {source.spider_name}
                       </code>
                     </TableCell>
-                    <TableCell className="hidden sm:table-cell">{formatDate(source.created_at)}</TableCell>
+                    <TableCell className="hidden md:table-cell text-muted-foreground text-sm">
+                      {formatDate(source.created_at)}
+                    </TableCell>
                     <TableCell>
-                      <div className="flex items-center gap-0.5 sm:gap-1">
+                      <div className="flex items-center gap-1">
                         <Button
                           variant="ghost"
                           size="icon"
@@ -156,7 +159,7 @@ export default function SourcesPage() {
                           size="icon"
                           onClick={() => handleDelete(source.id)}
                         >
-                          <Trash2 className="h-4 w-4 text-[var(--destructive)]" />
+                          <Trash2 className="h-4 w-4 text-red-400" />
                         </Button>
                       </div>
                     </TableCell>
@@ -204,17 +207,15 @@ export default function SourcesPage() {
             placeholder="e.g., chaldal"
             required
           />
-          <div className="flex flex-col-reverse sm:flex-row justify-end gap-3 pt-4">
+          <div className="flex justify-end gap-2 pt-2">
             <Button
               type="button"
-              variant="outline"
+              variant="ghost"
               onClick={() => setIsModalOpen(false)}
-              className="w-full sm:w-auto"
             >
               Cancel
             </Button>
-            <Button type="submit" disabled={saving} className="w-full sm:w-auto">
-              {saving && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+            <Button type="submit" isLoading={saving} disabled={saving}>
               {editingSource ? "Update" : "Create"}
             </Button>
           </div>

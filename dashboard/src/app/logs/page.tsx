@@ -4,8 +4,11 @@ import { useState, useEffect } from "react";
 import { supabase } from "@/lib/supabase";
 import type { ScrapeLog } from "@/lib";
 import type { Source } from "@/lib";
-import { Card, CardContent } from "@/components/ui/card";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { SearchInput } from "@/components/ui/search-input";
+import { Loading } from "@/components/ui/spinner";
+import { EmptyState } from "@/components/ui/empty-state";
 import {
   Table,
   TableHeader,
@@ -15,7 +18,7 @@ import {
   TableCell,
 } from "@/components/ui/table";
 import { formatDateTime } from "@/lib/utils";
-import { Loader2, Search, Filter, CheckCircle, XCircle, AlertCircle, RefreshCw } from "lucide-react";
+import { CheckCircle, XCircle, AlertCircle, RefreshCw, FileText } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 type ScrapeLogWithSource = ScrapeLog & {
@@ -82,70 +85,60 @@ export default function LogsPage() {
   };
 
   return (
-    <div className="space-y-4 sm:space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-xl sm:text-2xl font-bold text-[var(--foreground)]">
-            Scrape Logs
-          </h1>
-          <p className="text-sm text-[var(--muted-foreground)]">
+    <div className="space-y-8">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-6">
+        <div className="space-y-2">
+          <h1 className="text-2xl font-semibold text-foreground">Scrape Logs</h1>
+          <p className="text-sm text-muted-foreground">
             View scraping activity and errors
           </p>
         </div>
-        <Button variant="outline" onClick={fetchData} disabled={loading} className="w-full sm:w-auto">
-          <RefreshCw className={`h-4 w-4 mr-2 ${loading ? "animate-spin" : ""}`} />
+        <Button variant="ghost" onClick={fetchData} disabled={loading} size="sm">
+          <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
           Refresh
         </Button>
       </div>
 
       {/* Stats */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
         <Card>
-          <CardContent className="p-3 sm:p-4 text-center">
-            <p className="text-xl sm:text-2xl font-bold text-[var(--foreground)]">
-              {stats.total}
-            </p>
-            <p className="text-xs sm:text-sm text-[var(--muted-foreground)]">Total Logs</p>
+          <CardContent className="p-5 text-center">
+            <p className="text-2xl font-semibold text-foreground mb-1">{stats.total}</p>
+            <p className="text-sm text-muted-foreground">Total</p>
           </CardContent>
         </Card>
         <Card>
-          <CardContent className="p-3 sm:p-4 text-center">
-            <p className="text-xl sm:text-2xl font-bold text-green-600">{stats.success}</p>
-            <p className="text-xs sm:text-sm text-[var(--muted-foreground)]">Success</p>
+          <CardContent className="p-5 text-center">
+            <p className="text-2xl font-semibold text-green-400 mb-1">{stats.success}</p>
+            <p className="text-sm text-muted-foreground">Success</p>
           </CardContent>
         </Card>
         <Card>
-          <CardContent className="p-3 sm:p-4 text-center">
-            <p className="text-xl sm:text-2xl font-bold text-red-600">{stats.error}</p>
-            <p className="text-xs sm:text-sm text-[var(--muted-foreground)]">Errors</p>
+          <CardContent className="p-5 text-center">
+            <p className="text-2xl font-semibold text-red-400 mb-1">{stats.error}</p>
+            <p className="text-sm text-muted-foreground">Errors</p>
           </CardContent>
         </Card>
         <Card>
-          <CardContent className="p-3 sm:p-4 text-center">
-            <p className="text-xl sm:text-2xl font-bold text-yellow-600">{stats.skipped}</p>
-            <p className="text-xs sm:text-sm text-[var(--muted-foreground)]">Skipped</p>
+          <CardContent className="p-5 text-center">
+            <p className="text-2xl font-semibold text-amber-400 mb-1">{stats.skipped}</p>
+            <p className="text-sm text-muted-foreground">Skipped</p>
           </CardContent>
         </Card>
       </div>
 
       <Card>
-        <CardContent className="p-3 sm:p-4 border-b border-[var(--border)]">
-          <div className="flex flex-col gap-3">
-            <div className="relative flex-1">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[var(--muted-foreground)]" />
-              <input
-                type="text"
-                placeholder="Search logs..."
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                className="w-full pl-10 pr-4 py-2.5 rounded-lg border border-[var(--input)] bg-[var(--background)] text-[var(--foreground)] placeholder:text-[var(--muted-foreground)] focus:outline-none focus:ring-2 focus:ring-[var(--ring)] text-base sm:text-sm"
-              />
-            </div>
-            <div className="grid grid-cols-2 gap-2 sm:flex sm:gap-3">
+        <CardHeader className="pb-5">
+          <div className="flex flex-col gap-4">
+            <SearchInput
+              placeholder="Search logs..."
+              onSearch={setSearch}
+            />
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <select
                 value={filterSource}
                 onChange={(e) => setFilterSource(e.target.value)}
-                className="w-full sm:w-auto px-3 py-2.5 rounded-lg border border-[var(--input)] bg-[var(--background)] text-[var(--foreground)] focus:outline-none focus:ring-2 focus:ring-[var(--ring)] text-base sm:text-sm"
+                className="flex h-9 w-full rounded-lg bg-input px-3 py-2 text-sm text-foreground transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-1 focus:ring-offset-background"
               >
                 <option value="">All Sources</option>
                 {sources.map((s) => (
@@ -157,7 +150,7 @@ export default function LogsPage() {
               <select
                 value={filterStatus}
                 onChange={(e) => setFilterStatus(e.target.value)}
-                className="w-full sm:w-auto px-3 py-2.5 rounded-lg border border-[var(--input)] bg-[var(--background)] text-[var(--foreground)] focus:outline-none focus:ring-2 focus:ring-[var(--ring)] text-base sm:text-sm"
+                className="flex h-9 w-full rounded-lg bg-input px-3 py-2 text-sm text-foreground transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-1 focus:ring-offset-background"
               >
                 <option value="">All Status</option>
                 <option value="success">Success</option>
@@ -166,18 +159,17 @@ export default function LogsPage() {
               </select>
             </div>
           </div>
-        </CardContent>
+        </CardHeader>
         <CardContent className="p-0">
           {loading ? (
-            <div className="flex items-center justify-center p-8 sm:p-12">
-              <Loader2 className="h-8 w-8 animate-spin text-[var(--muted-foreground)]" />
-            </div>
+            <Loading text="Loading logs..." />
           ) : filteredLogs.length === 0 ? (
-            <p className="p-6 sm:p-8 text-center text-[var(--muted-foreground)]">
-              {search || filterSource || filterStatus
-                ? "No logs match your filters."
-                : "No scrape logs yet. Run a scraper to see activity here."}
-            </p>
+            <EmptyState
+              icon={FileText}
+              title={search || filterSource || filterStatus ? "No logs found" : "No logs yet"}
+              description={search || filterSource || filterStatus ? "Try different filters." : "Run a scraper to see activity."}
+              className="py-12"
+            />
           ) : (
             <Table>
               <TableHeader>
@@ -194,29 +186,24 @@ export default function LogsPage() {
                   <TableRow key={log.id}>
                     <TableCell>
                       {log.status === "success" ? (
-                        <CheckCircle className="h-5 w-5 text-green-500" />
+                        <CheckCircle className="h-4 w-4 text-green-400" />
                       ) : log.status === "error" ? (
-                        <XCircle className="h-5 w-5 text-red-500" />
+                        <XCircle className="h-4 w-4 text-red-400" />
                       ) : (
-                        <AlertCircle className="h-5 w-5 text-yellow-500" />
+                        <AlertCircle className="h-4 w-4 text-amber-400" />
                       )}
                     </TableCell>
                     <TableCell className="hidden sm:table-cell">
                       {log.sources ? (
-                        <Badge variant="outline">{log.sources.name}</Badge>
+                        <Badge variant="secondary">{log.sources.name}</Badge>
                       ) : (
-                        <span className="text-[var(--muted-foreground)]">-</span>
+                        <span className="text-muted-foreground">-</span>
                       )}
                     </TableCell>
                     <TableCell>
-                      <div>
-                        <p className="truncate max-w-[200px] sm:max-w-[300px]">
-                          {log.message || "-"}
-                        </p>
-                        <div className="sm:hidden text-xs text-[var(--muted-foreground)] mt-0.5">
-                          {log.sources?.name || "-"} • {formatDateTime(log.created_at)}
-                        </div>
-                      </div>
+                      <p className="truncate max-w-[200px] text-sm">
+                        {log.message || "-"}
+                      </p>
                     </TableCell>
                     <TableCell className="hidden md:table-cell">
                       {log.url ? (
@@ -224,15 +211,15 @@ export default function LogsPage() {
                           href={log.url}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="text-[var(--primary)] hover:underline text-sm truncate block max-w-[200px]"
+                          className="text-primary hover:underline text-sm truncate block max-w-[180px]"
                         >
                           {log.url}
                         </a>
                       ) : (
-                        <span className="text-[var(--muted-foreground)]">-</span>
+                        <span className="text-muted-foreground">-</span>
                       )}
                     </TableCell>
-                    <TableCell className="hidden lg:table-cell whitespace-nowrap">
+                    <TableCell className="hidden lg:table-cell text-muted-foreground text-sm">
                       {formatDateTime(log.created_at)}
                     </TableCell>
                   </TableRow>

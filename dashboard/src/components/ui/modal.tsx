@@ -32,31 +32,45 @@ export function Modal({ isOpen, onClose, title, children, className }: ModalProp
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div 
+      className="fixed inset-0 z-50 flex items-center justify-center"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="modal-title"
+    >
+      {/* Backdrop */}
       <div
-        className="fixed inset-0 bg-black/50 backdrop-blur-sm"
+        className="absolute inset-0 bg-black/70 backdrop-blur-md"
         onClick={onClose}
+        aria-hidden="true"
       />
+
+      {/* Modal */}
       <div
         className={cn(
-          "relative z-50 w-full sm:max-w-lg bg-[var(--card)] shadow-xl border border-[var(--border)]",
-          "rounded-t-2xl sm:rounded-xl",
-          "max-h-[90vh] flex flex-col",
+          "relative bg-card rounded-2xl w-full max-w-lg mx-4 animate-in fade-in zoom-in-95 duration-200",
           className
         )}
+        style={{ boxShadow: 'var(--shadow-xl)' }}
       >
-        <div className="flex items-center justify-between px-4 sm:px-6 py-4 border-b border-[var(--border)] shrink-0">
-          <h2 className="text-lg font-semibold text-[var(--foreground)]">
+        {/* Header */}
+        <div className="px-6 py-5 flex items-center justify-between">
+          <h2 id="modal-title" className="text-lg font-semibold text-foreground">
             {title}
           </h2>
           <button
             onClick={onClose}
-            className="p-2 -mr-2 rounded-lg hover:bg-[var(--muted)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition-colors"
+            className="p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted/50 transition-colors"
+            aria-label="Close modal"
           >
             <X className="h-5 w-5" />
           </button>
         </div>
-        <div className="p-4 sm:p-6 overflow-y-auto">{children}</div>
+
+        {/* Content */}
+        <div className="px-6 pb-6">
+          {children}
+        </div>
       </div>
     </div>
   );

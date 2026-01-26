@@ -5,7 +5,7 @@ import { MobileHeader } from "@/components/layout/mobile-header";
 
 export const metadata: Metadata = {
   title: "Market Monitor Dashboard",
-  description: "Manage and monitor market price data",
+  description: "Manage and monitor market price data across Bangladesh",
 };
 
 export default function RootLayout({
@@ -14,11 +14,11 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
-      <body className="antialiased">
-        <div className="flex h-screen">
-          {/* Desktop Sidebar */}
-          <div className="hidden lg:block">
+    <html lang="en" className="h-full dark">
+      <body className="h-full antialiased bg-background">
+        <div className="flex h-full">
+          {/* Desktop Sidebar - static, not fixed */}
+          <div className="hidden lg:block lg:shrink-0">
             <Sidebar />
           </div>
           
@@ -27,9 +27,11 @@ export default function RootLayout({
             <MobileHeader />
             
             {/* Main Content */}
-            <main className="flex-1 overflow-auto bg-[var(--muted)] p-4 sm:p-6 lg:p-8">
-              <div className="max-w-7xl mx-auto">
-                {children}
+            <main className="flex-1 overflow-auto">
+              <div className="px-4 py-6 sm:px-6 lg:px-8">
+                <div className="max-w-6xl mx-auto space-y-6">
+                  {children}
+                </div>
               </div>
             </main>
           </div>

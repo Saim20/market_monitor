@@ -29,14 +29,19 @@ export function Sidebar() {
   const pathname = usePathname();
 
   return (
-    <aside className="w-64 bg-[var(--card)] border-r border-[var(--border)] flex flex-col">
-      <div className="p-6 border-b border-[var(--border)]">
-        <h1 className="text-xl font-bold text-[var(--foreground)]">
-          Market Monitor
-        </h1>
-        <p className="text-sm text-[var(--muted-foreground)]">Dashboard</p>
+    <aside className="w-64 bg-card flex flex-col h-full shadow-lg" style={{ boxShadow: 'var(--shadow-lg)' }}>
+      <div className="px-6 py-8">
+        <div className="flex items-center gap-2 mb-1">
+          <div className="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center">
+            <BarChart3 className="h-5 w-5 text-primary" />
+          </div>
+          <h1 className="text-xl font-bold bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent">
+            Market Monitor
+          </h1>
+        </div>
+        <p className="text-xs text-muted-foreground ml-10">Price Intelligence</p>
       </div>
-      <nav className="flex-1 p-4">
+      <nav className="flex-1 px-4 py-6 overflow-y-auto">
         <ul className="space-y-1">
           {navigation.map((item) => {
             const isActive = pathname === item.href;
@@ -45,24 +50,32 @@ export function Sidebar() {
                 <Link
                   href={item.href}
                   className={cn(
-                    "flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors",
+                    "flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition-all duration-200 group relative overflow-hidden",
                     isActive
-                      ? "bg-[var(--primary)] text-[var(--primary-foreground)]"
-                      : "text-[var(--muted-foreground)] hover:bg-[var(--muted)] hover:text-[var(--foreground)]"
+                      ? "bg-primary/10 text-primary font-medium shadow-sm"
+                      : "text-muted-foreground hover:text-foreground hover:bg-muted/50"
                   )}
+                  style={isActive ? { boxShadow: '0 0 20px rgba(62, 207, 142, 0.15)' } : {}}
                 >
-                  <item.icon className="h-5 w-5" />
+                  <item.icon className={cn(
+                    "h-5 w-5 shrink-0 transition-transform duration-200",
+                    isActive ? "text-primary" : "group-hover:scale-110"
+                  )} />
                   {item.name}
+                  {isActive && (
+                    <div className="ml-auto w-1.5 h-1.5 rounded-full bg-primary animate-pulse" />
+                  )}
                 </Link>
               </li>
             );
           })}
         </ul>
       </nav>
-      <div className="p-4 border-t border-[var(--border)]">
-        <p className="text-xs text-[var(--muted-foreground)]">
-          © 2026 Market Monitor
-        </p>
+      <div className="px-6 py-4 mt-auto">
+        <div className="flex items-center gap-2 text-xs text-muted-foreground">
+          <div className="w-2 h-2 rounded-full bg-primary animate-pulse" />
+          <span>System Online</span>
+        </div>
       </div>
     </aside>
   );

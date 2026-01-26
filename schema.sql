@@ -58,7 +58,8 @@ CREATE TABLE subcategories (
 CREATE TABLE items (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     url TEXT NOT NULL UNIQUE,
-    variety TEXT,  -- e.g., "Miniket", "Red", "Brown"
+    variety TEXT,  -- e.g., "Miniket", "Red", "Brown", or fish name like "Hilsa", "Rohu"
+    processing TEXT,  -- e.g., "Cut", "Whole", "Filleted", "Sliced" - for items where processing affects price
     source_id UUID NOT NULL REFERENCES sources(id) ON DELETE CASCADE,
     brand_id UUID NOT NULL REFERENCES brands(id) ON DELETE RESTRICT,
     subcategory_id UUID NOT NULL REFERENCES subcategories(id) ON DELETE RESTRICT,
@@ -119,6 +120,7 @@ SELECT
     i.id,
     i.url,
     i.variety,
+    i.processing,
     i.is_active,
     s.name AS source_name,
     s.spider_name,

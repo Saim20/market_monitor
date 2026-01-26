@@ -3,10 +3,13 @@
 import { useState, useEffect } from "react";
 import { supabase } from "@/lib/supabase";
 import type { Category } from "@/lib";
-import { Card, CardContent } from "@/components/ui/card";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Modal } from "@/components/ui/modal";
+import { SearchInput } from "@/components/ui/search-input";
+import { Loading } from "@/components/ui/spinner";
+import { EmptyState } from "@/components/ui/empty-state";
 import {
   Table,
   TableHeader,
@@ -17,7 +20,7 @@ import {
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { formatDate } from "@/lib/utils";
-import { Plus, Pencil, Trash2, Loader2, Search } from "lucide-react";
+import { Plus, Pencil, Trash2, FolderTree } from "lucide-react";
 
 type CategoryWithCount = Category & { subcategory_count: number };
 
@@ -45,7 +48,6 @@ export default function CategoriesPage() {
   async function fetchCategories() {
     setLoading(true);
     
-    // Get categories with subcategory counts
     const { data: cats } = await supabase
       .from("categories")
       .select("*, subcategories(id)")
@@ -92,7 +94,7 @@ export default function CategoriesPage() {
   }
 
   async function handleDelete(id: string) {
-    if (!confirm("Are you sure? This will also delete all subcategories in this category.")) return;
+    if (!confirm("Are you sure? This will also delete all subcategories.")) return;
     
     const { error } = await supabase.from("categories").delete().eq("id", id);
     if (error) {
@@ -103,44 +105,37 @@ export default function CategoriesPage() {
   }
 
   return (
-    <div className="space-y-4 sm:space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-xl sm:text-2xl font-bold text-[var(--foreground)]">
-            Categories
-          </h1>
-          <p className="text-sm text-[var(--muted-foreground)]">
+    <div className="space-y-8">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-6">
+        <div className="space-y-2">
+          <h1 className="text-2xl font-semibold text-foreground">Categories</h1>
+          <p className="text-sm text-muted-foreground">
             Manage product categories
           </p>
         </div>
-        <Button onClick={openCreateModal} className="w-full sm:w-auto">
-          <Plus className="h-4 w-4 mr-2" />
+        <Button onClick={openCreateModal} size="sm">
+          <Plus className="h-4 w-4" />
           Add Category
         </Button>
       </div>
 
       <Card>
-        <CardContent className="p-3 sm:p-4 border-b border-[var(--border)]">
-          <div className="relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[var(--muted-foreground)]" />
-            <input
-              type="text"
-              placeholder="Search categories..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="w-full pl-10 pr-4 py-2.5 rounded-lg border border-[var(--input)] bg-[var(--background)] text-[var(--foreground)] placeholder:text-[var(--muted-foreground)] focus:outline-none focus:ring-2 focus:ring-[var(--ring)] text-base sm:text-sm"
-            />
-          </div>
-        </CardContent>
+        <CardHeader className="pb-5">
+          <SearchInput
+            placeholder="Search categories..."
+            onSearch={setSearch}
+          />
+        </CardHeader>
         <CardContent className="p-0">
           {loading ? (
-            <div className="flex items-center justify-center p-8 sm:p-12">
-              <Loader2 className="h-8 w-8 animate-spin text-[var(--muted-foreground)]" />
-            </div>
+            <Loading text="Loading categories..." />
           ) : filteredCategories.length === 0 ? (
-            <p className="p-6 sm:p-8 text-center text-[var(--muted-foreground)]">
-              {search ? "No categories match your search." : "No categories yet."}
-            </p>
+            <EmptyState
+              icon={FolderTree}
+              title={search ? "No categories found" : "No categories yet"}
+              description={search ? "Try a different search term." : "Add your first category to get started."}
+              className="py-12"
+            />
           ) : (
             <Table>
               <TableHeader>
@@ -148,7 +143,7 @@ export default function CategoriesPage() {
                   <TableHead>Name</TableHead>
                   <TableHead>Subcategories</TableHead>
                   <TableHead className="hidden sm:table-cell">Created</TableHead>
-                  <TableHead className="w-20 sm:w-24">Actions</TableHead>
+                  <TableHead className="w-20">Actions</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -156,13 +151,15 @@ export default function CategoriesPage() {
                   <TableRow key={category.id}>
                     <TableCell className="font-medium">{category.name}</TableCell>
                     <TableCell>
-                      <Badge variant="outline">
-                        {category.subcategory_count} subs
+                      <Badge variant="secondary">
+                        {category.subcategory_count}
                       </Badge>
                     </TableCell>
-                    <TableCell className="hidden sm:table-cell">{formatDate(category.created_at)}</TableCell>
+                    <TableCell className="hidden sm:table-cell text-muted-foreground text-sm">
+                      {formatDate(category.created_at)}
+                    </TableCell>
                     <TableCell>
-                      <div className="flex items-center gap-0.5 sm:gap-1">
+                      <div className="flex items-center gap-1">
                         <Button
                           variant="ghost"
                           size="icon"
@@ -175,7 +172,7 @@ export default function CategoriesPage() {
                           size="icon"
                           onClick={() => handleDelete(category.id)}
                         >
-                          <Trash2 className="h-4 w-4 text-[var(--destructive)]" />
+                          <Trash2 className="h-4 w-4 text-red-400" />
                         </Button>
                       </div>
                     </TableCell>
@@ -198,20 +195,18 @@ export default function CategoriesPage() {
             id="name"
             value={formData.name}
             onChange={(e) => setFormData({ name: e.target.value })}
-            placeholder="e.g., Staples"
+            placeholder="e.g., Meat & Fish, Vegetables"
             required
           />
-          <div className="flex flex-col-reverse sm:flex-row justify-end gap-3 pt-4">
+          <div className="flex justify-end gap-2 pt-2">
             <Button
               type="button"
-              variant="outline"
+              variant="ghost"
               onClick={() => setIsModalOpen(false)}
-              className="w-full sm:w-auto"
             >
               Cancel
             </Button>
-            <Button type="submit" disabled={saving} className="w-full sm:w-auto">
-              {saving && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+            <Button type="submit" isLoading={saving} disabled={saving}>
               {editingCategory ? "Update" : "Create"}
             </Button>
           </div>

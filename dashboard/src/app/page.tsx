@@ -10,7 +10,9 @@ import {
   CheckCircle,
   XCircle,
   AlertCircle,
+  Activity,
 } from "lucide-react";
+import { EmptyState } from "@/components/ui/empty-state";
 
 async function getStats() {
   const [sources, brands, categories, subcategories, items, recentLogs] =
@@ -49,56 +51,50 @@ export default async function DashboardPage() {
       title: "Sources",
       value: stats.sources,
       icon: Globe,
-      color: "text-blue-500",
+      color: "text-blue-400",
     },
     {
       title: "Brands",
       value: stats.brands,
       icon: Tags,
-      color: "text-purple-500",
+      color: "text-purple-400",
     },
     {
       title: "Categories",
       value: stats.categories,
       icon: FolderTree,
-      color: "text-green-500",
+      color: "text-emerald-400",
     },
     {
       title: "Active Items",
       value: `${stats.activeItems}/${stats.totalItems}`,
       icon: Package,
-      color: "text-orange-500",
+      color: "text-amber-400",
     },
   ];
 
   return (
-    <div className="space-y-4 sm:space-y-6">
-      <div>
-        <h1 className="text-xl sm:text-2xl font-bold text-[var(--foreground)]">
-          Dashboard
-        </h1>
-        <p className="text-sm text-[var(--muted-foreground)]">
+    <div className="space-y-8">
+      <div className="space-y-2">
+        <h1 className="text-2xl font-semibold text-foreground">Dashboard</h1>
+        <p className="text-sm text-muted-foreground">
           Overview of your market monitoring system
         </p>
       </div>
 
       {/* Stats Grid */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
         {statCards.map((stat) => (
           <Card key={stat.title}>
-            <CardContent className="flex items-center gap-3 sm:gap-4 p-4 sm:p-6">
-              <div
-                className={`p-2 sm:p-3 rounded-lg bg-[var(--muted)] ${stat.color}`}
-              >
-                <stat.icon className="h-5 w-5 sm:h-6 sm:w-6" />
-              </div>
-              <div>
-                <p className="text-xs sm:text-sm text-[var(--muted-foreground)]">
-                  {stat.title}
-                </p>
-                <p className="text-xl sm:text-2xl font-bold text-[var(--foreground)]">
-                  {stat.value}
-                </p>
+            <CardContent className="p-6">
+              <div className="flex items-center gap-4">
+                <div className={`p-3 rounded-lg bg-secondary/50 ${stat.color}`}>
+                  <stat.icon className="h-6 w-6" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm text-muted-foreground mb-1">{stat.title}</p>
+                  <p className="text-2xl font-semibold text-foreground">{stat.value}</p>
+                </div>
               </div>
             </CardContent>
           </Card>
@@ -108,32 +104,35 @@ export default async function DashboardPage() {
       {/* Recent Scrape Logs */}
       <Card>
         <CardHeader>
-          <CardTitle className="text-base sm:text-lg">Recent Scrape Activity</CardTitle>
+          <CardTitle>Recent Activity</CardTitle>
         </CardHeader>
         <CardContent className="p-0">
           {stats.recentLogs.length === 0 ? (
-            <p className="p-4 sm:p-6 text-sm text-[var(--muted-foreground)]">
-              No scrape logs yet. Run a scraper to see activity here.
-            </p>
+            <EmptyState
+              icon={Activity}
+              title="No activity yet"
+              description="Run a scraper to see activity logs here."
+              className="py-12"
+            />
           ) : (
-            <div className="divide-y divide-[var(--border)]">
+            <div className="divide-y divide-muted/30">
               {stats.recentLogs.map((log) => (
                 <div
                   key={log.id}
-                  className="flex items-center gap-3 sm:gap-4 px-4 sm:px-6 py-3"
+                  className="flex items-center gap-4 px-6 py-4 hover:bg-muted/30 transition-all duration-200"
                 >
                   {log.status === "success" ? (
-                    <CheckCircle className="h-4 w-4 sm:h-5 sm:w-5 text-green-500 flex-shrink-0" />
+                    <CheckCircle className="h-4 w-4 text-green-400 shrink-0" />
                   ) : log.status === "error" ? (
-                    <XCircle className="h-4 w-4 sm:h-5 sm:w-5 text-red-500 flex-shrink-0" />
+                    <XCircle className="h-4 w-4 text-red-400 shrink-0" />
                   ) : (
-                    <AlertCircle className="h-4 w-4 sm:h-5 sm:w-5 text-yellow-500 flex-shrink-0" />
+                    <AlertCircle className="h-4 w-4 text-amber-400 shrink-0" />
                   )}
                   <div className="flex-1 min-w-0">
-                    <p className="text-sm text-[var(--foreground)] truncate">
+                    <p className="text-sm text-foreground truncate">
                       {log.message || log.url || "No message"}
                     </p>
-                    <p className="text-xs text-[var(--muted-foreground)]">
+                    <p className="text-xs text-muted-foreground">
                       {formatDateTime(log.created_at)}
                     </p>
                   </div>
@@ -145,7 +144,6 @@ export default async function DashboardPage() {
                         ? "destructive"
                         : "warning"
                     }
-                    className="text-xs hidden sm:inline-flex"
                   >
                     {log.status}
                   </Badge>

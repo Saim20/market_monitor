@@ -3,10 +3,13 @@
 import { useState, useEffect } from "react";
 import { supabase } from "@/lib/supabase";
 import type { Brand } from "@/lib";
-import { Card, CardContent } from "@/components/ui/card";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Modal } from "@/components/ui/modal";
+import { SearchInput } from "@/components/ui/search-input";
+import { Loading } from "@/components/ui/spinner";
+import { EmptyState } from "@/components/ui/empty-state";
 import {
   Table,
   TableHeader,
@@ -16,7 +19,7 @@ import {
   TableCell,
 } from "@/components/ui/table";
 import { formatDate } from "@/lib/utils";
-import { Plus, Pencil, Trash2, Loader2, Search } from "lucide-react";
+import { Plus, Pencil, Trash2, Tags } from "lucide-react";
 
 export default function BrandsPage() {
   const [brands, setBrands] = useState<Brand[]>([]);
@@ -78,79 +81,72 @@ export default function BrandsPage() {
 
   async function handleDelete(id: string, name: string) {
     if (name === "Unbranded") {
-      alert("Cannot delete the default 'Unbranded' brand.");
+      alert("Cannot delete the 'Unbranded' brand as it's used for generic products.");
       return;
     }
     if (!confirm("Are you sure you want to delete this brand?")) return;
-    
     const { error } = await supabase.from("brands").delete().eq("id", id);
     if (error) {
-      alert("Cannot delete brand. It may be in use by items.");
+      alert("Cannot delete brand. It may have items associated with it.");
       return;
     }
     fetchBrands();
   }
 
   return (
-    <div className="space-y-4 sm:space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-xl sm:text-2xl font-bold text-[var(--foreground)]">
-            Brands
-          </h1>
-          <p className="text-sm text-[var(--muted-foreground)]">
+    <div className="space-y-8">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-6">
+        <div className="space-y-2">
+          <h1 className="text-2xl font-semibold text-foreground">Brands</h1>
+          <p className="text-sm text-muted-foreground mt-1">
             Manage product brands
           </p>
         </div>
-        <Button onClick={openCreateModal} className="w-full sm:w-auto">
-          <Plus className="h-4 w-4 mr-2" />
+        <Button onClick={openCreateModal} size="sm">
+          <Plus className="h-4 w-4" />
           Add Brand
         </Button>
       </div>
 
       <Card>
-        <CardContent className="p-3 sm:p-4 border-b border-[var(--border)]">
-          <div className="relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[var(--muted-foreground)]" />
-            <input
-              type="text"
-              placeholder="Search brands..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="w-full pl-10 pr-4 py-2.5 rounded-lg border border-[var(--input)] bg-[var(--background)] text-[var(--foreground)] placeholder:text-[var(--muted-foreground)] focus:outline-none focus:ring-2 focus:ring-[var(--ring)] text-base sm:text-sm"
-            />
-          </div>
-        </CardContent>
+          <CardHeader className="pb-5">
+          <SearchInput
+            placeholder="Search brands..."
+            onSearch={setSearch}
+          />
+        </CardHeader>
         <CardContent className="p-0">
           {loading ? (
-            <div className="flex items-center justify-center p-8 sm:p-12">
-              <Loader2 className="h-8 w-8 animate-spin text-[var(--muted-foreground)]" />
-            </div>
+            <Loading text="Loading brands..." />
           ) : filteredBrands.length === 0 ? (
-            <p className="p-6 sm:p-8 text-center text-[var(--muted-foreground)]">
-              {search ? "No brands match your search." : "No brands yet."}
-            </p>
+            <EmptyState
+              icon={Tags}
+              title={search ? "No brands found" : "No brands yet"}
+              description={search ? "Try a different search term." : "Add your first brand to get started."}
+              className="py-12"
+            />
           ) : (
             <Table>
               <TableHeader>
                 <TableRow>
                   <TableHead>Name</TableHead>
-                  <TableHead>Created</TableHead>
-                  <TableHead className="w-24">Actions</TableHead>
+                  <TableHead className="hidden sm:table-cell">Created</TableHead>
+                  <TableHead className="w-20">Actions</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {filteredBrands.map((brand) => (
                   <TableRow key={brand.id}>
                     <TableCell className="font-medium">{brand.name}</TableCell>
-                    <TableCell>{formatDate(brand.created_at)}</TableCell>
+                    <TableCell className="hidden sm:table-cell text-muted-foreground text-sm">
+                      {formatDate(brand.created_at)}
+                    </TableCell>
                     <TableCell>
-                      <div className="flex items-center gap-0.5 sm:gap-1">
+                      <div className="flex items-center gap-1">
                         <Button
                           variant="ghost"
                           size="icon"
                           onClick={() => openEditModal(brand)}
-                          disabled={brand.name === "Unbranded"}
                         >
                           <Pencil className="h-4 w-4" />
                         </Button>
@@ -160,7 +156,7 @@ export default function BrandsPage() {
                           onClick={() => handleDelete(brand.id, brand.name)}
                           disabled={brand.name === "Unbranded"}
                         >
-                          <Trash2 className="h-4 w-4 text-[var(--destructive)]" />
+                          <Trash2 className="h-4 w-4 text-red-400" />
                         </Button>
                       </div>
                     </TableCell>
@@ -179,24 +175,22 @@ export default function BrandsPage() {
       >
         <form onSubmit={handleSubmit} className="space-y-4">
           <Input
-            label="Brand Name"
+            label="Name"
             id="name"
             value={formData.name}
-            onChange={(e) => setFormData({ name: e.target.value })}
-            placeholder="e.g., Rupchanda"
+            onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+            placeholder="e.g., Pran, Nestle"
             required
           />
-          <div className="flex flex-col-reverse sm:flex-row justify-end gap-3 pt-4">
+          <div className="flex justify-end gap-2 pt-2">
             <Button
               type="button"
-              variant="outline"
+              variant="ghost"
               onClick={() => setIsModalOpen(false)}
-              className="w-full sm:w-auto"
             >
               Cancel
             </Button>
-            <Button type="submit" disabled={saving} className="w-full sm:w-auto">
-              {saving && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+            <Button type="submit" isLoading={saving} disabled={saving}>
               {editingBrand ? "Update" : "Create"}
             </Button>
           </div>

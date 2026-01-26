@@ -9,11 +9,11 @@ interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
 export const Input = forwardRef<HTMLInputElement, InputProps>(
   ({ className, label, error, id, ...props }, ref) => {
     return (
-      <div className="space-y-2">
+      <div className="space-y-1.5">
         {label && (
           <label
             htmlFor={id}
-            className="block text-sm font-medium text-[var(--foreground)]"
+            className="block text-sm font-medium text-foreground"
           >
             {label}
           </label>
@@ -22,14 +22,15 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
           ref={ref}
           id={id}
           className={cn(
-            "w-full px-3 py-2.5 rounded-lg border border-[var(--input)] bg-[var(--background)] text-[var(--foreground)] placeholder:text-[var(--muted-foreground)] focus:outline-none focus:ring-2 focus:ring-[var(--ring)] focus:border-transparent disabled:opacity-50 disabled:cursor-not-allowed text-base sm:text-sm",
-            error && "border-[var(--destructive)] focus:ring-[var(--destructive)]",
+            "flex h-9 w-full rounded-lg bg-input px-3 py-2 text-sm text-foreground transition-all duration-200 placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:bg-input-hover hover:bg-input-hover shadow-sm disabled:cursor-not-allowed disabled:opacity-50",
+            error && "ring-2 ring-destructive",
             className
           )}
+          style={{ boxShadow: error ? undefined : 'var(--shadow-sm)' }}
           {...props}
         />
         {error && (
-          <p className="text-sm text-[var(--destructive)]">{error}</p>
+          <p className="text-xs text-destructive">{error}</p>
         )}
       </div>
     );
