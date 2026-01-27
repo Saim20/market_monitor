@@ -3,7 +3,7 @@ import { LucideIcon } from "lucide-react";
 import { ReactNode } from "react";
 
 interface EmptyStateProps {
-  icon?: LucideIcon;
+  icon: LucideIcon;
   title: string;
   description?: string;
   action?: ReactNode;
@@ -20,22 +20,23 @@ export function EmptyState({
   return (
     <div
       className={cn(
-        "flex flex-col items-center justify-center py-10 px-4 text-center",
+        "flex flex-col items-center justify-center py-12 px-4 text-center",
         className
       )}
     >
-      {Icon && (
-        <div className="mb-3 rounded-lg bg-muted/50 p-3 shadow-sm" style={{ boxShadow: 'var(--shadow-sm)' }}>
-          <Icon className="h-6 w-6 text-muted-foreground" />
-        </div>
-      )}
-      <h3 className="text-sm font-medium text-foreground">{title}</h3>
+      <div
+        className="mb-4 rounded-full p-4 bg-muted/50"
+        style={{ boxShadow: "var(--shadow-sm)" }}
+      >
+        <Icon className="h-8 w-8 text-muted-foreground" />
+      </div>
+      <h3 className="text-lg font-semibold text-foreground mb-1">{title}</h3>
       {description && (
-        <p className="text-sm text-muted-foreground mt-1 max-w-xs">
+        <p className="text-sm text-muted-foreground max-w-md mb-4">
           {description}
         </p>
       )}
-      {action && <div className="mt-4">{action}</div>}
+      {action && <div className="mt-2">{action}</div>}
     </div>
   );
 }

@@ -6,8 +6,15 @@ import type { Source } from "@/lib";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Modal } from "@/components/ui/modal";
-import { Loading } from "@/components/ui/spinner";
+import { Label } from "@/components/ui/label";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from "@/components/ui/dialog";
+import { Loading } from "@/components/ui/loading";
 import { EmptyState } from "@/components/ui/empty-state";
 import {
   Table,
@@ -171,56 +178,63 @@ export default function SourcesPage() {
         </CardContent>
       </Card>
 
-      <Modal
-        isOpen={isModalOpen}
-        onClose={() => setIsModalOpen(false)}
-        title={editingSource ? "Edit Source" : "Add Source"}
-      >
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <Input
-            label="Name"
-            id="name"
-            value={formData.name}
-            onChange={(e) =>
-              setFormData({ ...formData, name: e.target.value })
-            }
-            placeholder="e.g., Chaldal"
-            required
-          />
-          <Input
-            label="Base URL"
-            id="base_url"
-            value={formData.base_url}
-            onChange={(e) =>
-              setFormData({ ...formData, base_url: e.target.value })
-            }
-            placeholder="e.g., https://chaldal.com"
-            required
-          />
-          <Input
-            label="Spider Name"
-            id="spider_name"
-            value={formData.spider_name}
-            onChange={(e) =>
-              setFormData({ ...formData, spider_name: e.target.value })
-            }
-            placeholder="e.g., chaldal"
-            required
-          />
-          <div className="flex justify-end gap-2 pt-2">
-            <Button
-              type="button"
-              variant="ghost"
-              onClick={() => setIsModalOpen(false)}
-            >
-              Cancel
-            </Button>
-            <Button type="submit" isLoading={saving} disabled={saving}>
-              {editingSource ? "Update" : "Create"}
-            </Button>
-          </div>
-        </form>
-      </Modal>
+      <Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{editingSource ? "Edit Source" : "Add Source"}</DialogTitle>
+          </DialogHeader>
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="name">Name</Label>
+              <Input
+                id="name"
+                value={formData.name}
+                onChange={(e) =>
+                  setFormData({ ...formData, name: e.target.value })
+                }
+                placeholder="e.g., Chaldal"
+                required
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="base_url">Base URL</Label>
+              <Input
+                id="base_url"
+                value={formData.base_url}
+                onChange={(e) =>
+                  setFormData({ ...formData, base_url: e.target.value })
+                }
+                placeholder="e.g., https://chaldal.com"
+                required
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="spider_name">Spider Name</Label>
+              <Input
+                id="spider_name"
+                value={formData.spider_name}
+                onChange={(e) =>
+                  setFormData({ ...formData, spider_name: e.target.value })
+                }
+                placeholder="e.g., chaldal"
+                required
+              />
+            </div>
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setIsModalOpen(false)}
+              >
+                Cancel
+              </Button>
+              <Button type="submit" disabled={saving}>
+                {saving ? "Saving..." : editingSource ? "Update" : "Create"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

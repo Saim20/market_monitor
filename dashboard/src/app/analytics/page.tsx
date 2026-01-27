@@ -3,8 +3,14 @@
 import { useState, useEffect } from "react";
 import { supabase } from "@/lib/supabase";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Select } from "@/components/ui/select";
-import { Loading } from "@/components/ui/spinner";
+import {
+  Select,
+  SelectTrigger,
+  SelectValue,
+  SelectContent,
+  SelectItem,
+} from "@/components/ui/select";
+import { Loading } from "@/components/ui/loading";
 import { EmptyState } from "@/components/ui/empty-state";
 import { formatPrice, formatDate } from "@/lib/utils";
 import { TrendingUp, TrendingDown, Minus, BarChart3 } from "lucide-react";
@@ -332,19 +338,30 @@ export default function AnalyticsPage() {
         <CardHeader>
           <CardTitle>Price History</CardTitle>
           <div className="flex flex-col sm:flex-row gap-2 mt-3">
-            <Select
-              options={itemOptions}
-              value={selectedItem}
-              onChange={(e) => setSelectedItem(e.target.value)}
-              placeholder="Select an item"
-              className="flex-1"
-            />
-            <Select
-              options={timeRangeOptions}
-              value={timeRange}
-              onChange={(e) => setTimeRange(e.target.value as "7d" | "30d" | "90d" | "all")}
-              className="w-full sm:w-32"
-            />
+            <Select value={selectedItem} onValueChange={setSelectedItem}>
+              <SelectTrigger className="flex-1">
+                <SelectValue placeholder="Select an item" />
+              </SelectTrigger>
+              <SelectContent>
+                {itemOptions.map((option) => (
+                  <SelectItem key={option.value} value={option.value}>
+                    {option.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Select value={timeRange} onValueChange={(val) => setTimeRange(val as "7d" | "30d" | "90d" | "all")}>
+              <SelectTrigger className="w-full sm:w-32">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {timeRangeOptions.map((option) => (
+                  <SelectItem key={option.value} value={option.value}>
+                    {option.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
         </CardHeader>
         <CardContent>

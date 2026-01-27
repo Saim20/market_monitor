@@ -9,9 +9,22 @@ import type { Source } from "@/lib";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Select } from "@/components/ui/select";
-import { Modal } from "@/components/ui/modal";
-import { Toggle } from "@/components/ui/toggle";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectTrigger,
+  SelectValue,
+  SelectContent,
+  SelectItem,
+} from "@/components/ui/select";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from "@/components/ui/dialog";
+import { Switch } from "@/components/ui/switch";
 import {
   Table,
   TableHeader,
@@ -25,7 +38,7 @@ import { formatDate } from "@/lib/utils";
 import { Plus, Pencil, Trash2, Package, ExternalLink } from "lucide-react";
 import { EmptyState } from "@/components/ui/empty-state";
 import { SearchInput } from "@/components/ui/search-input";
-import { Loading } from "@/components/ui/spinner";
+import { Loading } from "@/components/ui/loading";
 
 type ItemWithRelations = {
   id: string;
@@ -311,9 +324,9 @@ export default function ItemsPage() {
                   {filteredItems.map((item) => (
                     <TableRow key={item.id}>
                       <TableCell>
-                        <Toggle
+                        <Switch
                           checked={item.is_active}
-                          onChange={() =>
+                          onCheckedChange={() =>
                             handleToggleActive(item.id, item.is_active)
                           }
                         />
@@ -379,100 +392,137 @@ export default function ItemsPage() {
         </Card>
       )}
 
-      <Modal
-        isOpen={isModalOpen}
-        onClose={() => setIsModalOpen(false)}
-        title={editingItem ? "Edit Item" : "Add Item"}
-      >
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <Input
-            label="Product URL"
-            id="url"
-            value={formData.url}
-            onChange={(e) =>
-              setFormData({ ...formData, url: e.target.value })
-            }
-            placeholder="https://chaldal.com/product/..."
-            required
-          />
-          <Select
-            label="Source"
-            id="source_id"
-            value={formData.source_id}
-            onChange={(e) =>
-              setFormData({ ...formData, source_id: e.target.value })
-            }
-            options={sourceOptions}
-            required
-          />
-          <Select
-            label="Brand"
-            id="brand_id"
-            value={formData.brand_id}
-            onChange={(e) =>
-              setFormData({ ...formData, brand_id: e.target.value })
-            }
-            options={brandOptions}
-            required
-          />
-          <Select
-            label="Subcategory"
-            id="subcategory_id"
-            value={formData.subcategory_id}
-            onChange={(e) =>
-              setFormData({ ...formData, subcategory_id: e.target.value })
-            }
-            options={subcategoryOptions}
-            required
-          />
-          <Input
-            label="Variety (optional)"
-            id="variety"
-            value={formData.variety}
-            onChange={(e) =>
-              setFormData({ ...formData, variety: e.target.value })
-            }
-            placeholder="e.g., Hilsa, Rohu, Miniket"
-          />
-          <Input
-            label="Processing (optional)"
-            id="processing"
-            value={formData.processing}
-            onChange={(e) =>
-              setFormData({ ...formData, processing: e.target.value })
-            }
-            placeholder="e.g., Cut, Whole, Filleted"
-          />
-          <div className="flex items-center gap-3 p-3 rounded-lg bg-muted/30">
-            <Toggle
-              checked={formData.is_active}
-              onChange={(checked) =>
-                setFormData({ ...formData, is_active: checked })
-              }
-            />
-            <div>
-              <label className="text-sm font-medium text-foreground">
-                Active
-              </label>
-              <p className="text-xs text-muted-foreground">
-                Include in scraping operations
-              </p>
+      <Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{editingItem ? "Edit Item" : "Add Item"}</DialogTitle>
+          </DialogHeader>
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="url">Product URL</Label>
+              <Input
+                id="url"
+                value={formData.url}
+                onChange={(e) =>
+                  setFormData({ ...formData, url: e.target.value })
+                }
+                placeholder="https://chaldal.com/product/..."
+                required
+              />
             </div>
-          </div>
-          <div className="flex justify-end gap-2 pt-2">
-            <Button
-              type="button"
-              variant="ghost"
-              onClick={() => setIsModalOpen(false)}
-            >
-              Cancel
-            </Button>
-            <Button type="submit" isLoading={saving} disabled={saving}>
-              {editingItem ? "Update" : "Create"}
-            </Button>
-          </div>
-        </form>
-      </Modal>
+            <div className="space-y-2">
+              <Label htmlFor="source_id">Source</Label>
+              <Select
+                value={formData.source_id}
+                onValueChange={(val) =>
+                  setFormData({ ...formData, source_id: val })
+                }
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="Select source" />
+                </SelectTrigger>
+                <SelectContent>
+                  {sourceOptions.map((opt) => (
+                    <SelectItem key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="brand_id">Brand</Label>
+              <Select
+                value={formData.brand_id}
+                onValueChange={(val) =>
+                  setFormData({ ...formData, brand_id: val })
+                }
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="Select brand" />
+                </SelectTrigger>
+                <SelectContent>
+                  {brandOptions.map((opt) => (
+                    <SelectItem key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="subcategory_id">Subcategory</Label>
+              <Select
+                value={formData.subcategory_id}
+                onValueChange={(val) =>
+                  setFormData({ ...formData, subcategory_id: val })
+                }
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="Select subcategory" />
+                </SelectTrigger>
+                <SelectContent>
+                  {subcategoryOptions.map((opt) => (
+                    <SelectItem key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="variety">Variety (optional)</Label>
+              <Input
+                id="variety"
+                value={formData.variety}
+                onChange={(e) =>
+                  setFormData({ ...formData, variety: e.target.value })
+                }
+                placeholder="e.g., Hilsa, Rohu, Miniket"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="processing">Processing (optional)</Label>
+              <Input
+                id="processing"
+                value={formData.processing}
+                onChange={(e) =>
+                  setFormData({ ...formData, processing: e.target.value })
+                }
+                placeholder="e.g., Cut, Whole, Filleted"
+              />
+            </div>
+            <div className="flex items-center gap-3 p-3 rounded-lg bg-muted/30">
+              <Switch
+                checked={formData.is_active}
+                onCheckedChange={(checked) =>
+                  setFormData({ ...formData, is_active: checked })
+                }
+              />
+              <div>
+                <label className="text-sm font-medium text-foreground">
+                  Active
+                </label>
+                <p className="text-xs text-muted-foreground">
+                  Include in scraping operations
+                </p>
+              </div>
+            </div>
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setIsModalOpen(false)}
+              >
+                Cancel
+              </Button>
+              <Button type="submit" disabled={saving}>
+                {saving ? "Saving..." : editingItem ? "Update" : "Create"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

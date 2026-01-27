@@ -1,5 +1,9 @@
 @import "tailwindcss";
 
+@plugin "tailwindcss-animate";
+
+@custom-variant dark (&:is(.dark *));
+
 :root {
   /* Modern Fluent Dark Theme - Soft & Elevated with Clear Differentiation */
   --background: 220 18% 7%;
@@ -34,6 +38,10 @@
   --input: 220 15% 16%;
   --input-hover: 220 15% 18%;
   --ring: 158 64% 52%;
+
+  --border: 220 15% 20%;
+  --popover: 220 16% 14%;
+  --popover-foreground: 220 10% 97%;
 
   --radius: 0.75rem;
   
@@ -81,6 +89,10 @@
   --input: 220 18% 10%;
   --input-hover: 220 18% 12%;
   --ring: 158 64% 52%;
+
+  --border: 220 15% 20%;
+  --popover: 220 16% 14%;
+  --popover-foreground: 220 10% 97%;
 }
 
 * {

@@ -1,3 +1,4 @@
+import { Skeleton } from "./skeleton";
 import { cn } from "@/lib/utils";
 
 interface SpinnerProps {
@@ -6,18 +7,21 @@ interface SpinnerProps {
 }
 
 export function Spinner({ size = "md", className }: SpinnerProps) {
+  const sizeClasses = {
+    sm: "h-4 w-4 border-2",
+    md: "h-8 w-8 border-3",
+    lg: "h-12 w-12 border-4",
+  };
+
   return (
     <div
       className={cn(
-        "inline-block animate-spin rounded-full border-2 border-solid border-current border-r-transparent",
-        {
-          "h-4 w-4": size === "sm",
-          "h-5 w-5": size === "md",
-          "h-6 w-6": size === "lg",
-        },
+        "animate-spin rounded-full border-primary border-t-transparent",
+        sizeClasses[size],
         className
       )}
       role="status"
+      aria-label="Loading"
     >
       <span className="sr-only">Loading...</span>
     </div>
@@ -27,13 +31,12 @@ export function Spinner({ size = "md", className }: SpinnerProps) {
 interface LoadingProps {
   text?: string;
   size?: "sm" | "md" | "lg";
-  className?: string;
 }
 
-export function Loading({ text = "Loading...", size = "md", className }: LoadingProps) {
+export function Loading({ text = "Loading...", size = "md" }: LoadingProps) {
   return (
-    <div className={cn("flex flex-col items-center justify-center gap-2 py-10", className)}>
-      <Spinner size={size} className="text-primary" />
+    <div className="flex flex-col items-center justify-center gap-3 py-12">
+      <Spinner size={size} />
       <p className="text-sm text-muted-foreground">{text}</p>
     </div>
   );

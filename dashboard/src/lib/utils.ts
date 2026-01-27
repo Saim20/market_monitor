@@ -1,31 +1,31 @@
-import { clsx, type ClassValue } from "clsx";
-import { twMerge } from "tailwind-merge";
+import { clsx, type ClassValue } from "clsx"
+import { twMerge } from "tailwind-merge"
 
 export function cn(...inputs: ClassValue[]) {
-  return twMerge(clsx(inputs));
+  return twMerge(clsx(inputs))
 }
 
 export function formatDate(date: string | Date | null): string {
-  if (!date) return "-";
-  return new Date(date).toLocaleDateString("en-US", {
-    year: "numeric",
+  if (!date) return "—";
+  return new Intl.DateTimeFormat("en-US", {
     month: "short",
     day: "numeric",
-  });
+    year: "numeric",
+  }).format(new Date(date));
 }
 
 export function formatDateTime(date: string | Date | null): string {
-  if (!date) return "-";
-  return new Date(date).toLocaleString("en-US", {
-    year: "numeric",
+  if (!date) return "—";
+  return new Intl.DateTimeFormat("en-US", {
     month: "short",
     day: "numeric",
-    hour: "2-digit",
+    year: "numeric",
+    hour: "numeric",
     minute: "2-digit",
-  });
+    hour12: true,
+  }).format(new Date(date));
 }
 
-export function formatPrice(price: number | null): string {
-  if (price === null) return "N/A";
+export function formatPrice(price: number): string {
   return `৳${price.toFixed(2)}`;
 }
