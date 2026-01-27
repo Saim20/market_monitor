@@ -33,6 +33,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from market_monitor.db import SupabaseClient
 from market_monitor.spiders.chaldal_spider import ChaldalSpider
+from market_monitor.spiders.shwapno_spider import ShwapnoSpider
 
 # Configure logging
 logging.basicConfig(
@@ -44,9 +45,7 @@ logger = logging.getLogger(__name__)
 # Registry of available spiders
 SPIDER_REGISTRY = {
     'chaldal': ChaldalSpider,
-    # Add more spiders here as you create them:
-    # 'shwapno': ShwapnoSpider,
-    # 'meena_bazar': MeenaBazarSpider,
+    'shwapno': ShwapnoSpider,
 }
 
 
