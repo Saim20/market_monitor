@@ -241,7 +241,7 @@ export default function ItemsPage() {
 
       {!canCreate && !loading && (
         <Card>
-          <CardContent className="p-0">
+          <CardContent>
             <EmptyState
               icon={Package}
               title="Setup Required"
@@ -298,7 +298,7 @@ export default function ItemsPage() {
               </div>
             </div>
           </CardHeader>
-          <CardContent className="p-0">
+          <CardContent>
             {loading ? (
               <Loading text="Loading items..." />
             ) : filteredItems.length === 0 ? (

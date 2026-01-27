@@ -35,25 +35,22 @@ export function MobileHeader() {
   return (
     <>
       {/* Mobile Header Bar */}
-      <header className="lg:hidden sticky top-0 z-40 bg-card shadow-lg border-b border-border">
+      <header className="lg:hidden sticky top-0 z-40 bg-background/80 backdrop-blur-md border-b border-border">
         <div className="flex items-center justify-between px-4 py-3">
           <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center">
-              <BarChart3 className="h-5 w-5 text-primary" />
+            <div className="flex h-8 w-8 items-center justify-center rounded-md bg-primary text-primary-foreground">
+              <BarChart3 className="h-5 w-5" />
             </div>
-            <div>
-              <h1 className="text-lg font-bold text-foreground">
-                Market Monitor
-              </h1>
-              <p className="text-xs text-muted-foreground">Price Intelligence</p>
-            </div>
+            <span className="font-semibold tracking-tight">
+              Market Monitor
+            </span>
           </div>
           <button
             onClick={() => setIsOpen(true)}
-            className="p-2 rounded-lg text-muted-foreground hover:text-primary hover:bg-primary/10 transition-all duration-200 active:scale-95"
+            className="p-2 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
             aria-label="Open menu"
           >
-            <Menu className="h-6 w-6" />
+            <Menu className="h-5 w-5" />
           </button>
         </div>
       </header>
@@ -63,20 +60,18 @@ export function MobileHeader() {
         <>
           {/* Backdrop */}
           <div
-            className="lg:hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm animate-in fade-in duration-200"
+            className="lg:hidden fixed inset-0 z-50 bg-background/80 backdrop-blur-sm animate-in fade-in duration-200"
             onClick={() => setIsOpen(false)}
             aria-hidden="true"
           />
 
           {/* Slide-out Panel */}
-          <div className="lg:hidden fixed inset-y-0 right-0 z-50 w-80 bg-card shadow-2xl animate-in slide-in-from-right duration-300">
-            <div className="flex items-center justify-between px-6 py-5 border-b border-border">
-              <h2 className="text-lg font-semibold text-foreground">
-                Navigation
-              </h2>
+          <div className="lg:hidden fixed inset-y-0 right-0 z-50 w-72 bg-background border-l border-border shadow-2xl animate-in slide-in-from-right duration-300">
+            <div className="flex items-center justify-between px-6 py-4 border-b border-border">
+              <span className="font-semibold">Navigation</span>
               <button
                 onClick={() => setIsOpen(false)}
-                className="p-2 rounded-lg text-muted-foreground hover:text-primary hover:bg-primary/10 transition-all duration-200 active:scale-95"
+                className="p-2 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
                 aria-label="Close menu"
               >
                 <X className="h-5 w-5" />
@@ -93,21 +88,14 @@ export function MobileHeader() {
                         href={item.href}
                         onClick={() => setIsOpen(false)}
                         className={cn(
-                          "flex items-center gap-3 px-4 py-3 rounded-lg text-sm transition-all duration-200 group relative overflow-hidden",
+                          "flex items-center gap-3 px-3 py-2 text-sm font-medium rounded-md transition-colors",
                           isActive
-                            ? "bg-primary/10 text-primary font-medium shadow-sm"
-                            : "text-muted-foreground hover:text-foreground hover:bg-muted/50 active:scale-98"
+                            ? "bg-primary/10 text-primary"
+                            : "text-muted-foreground hover:bg-muted hover:text-foreground"
                         )}
-                        style={isActive ? { boxShadow: '0 0 20px rgba(62, 207, 142, 0.15)' } : {}}
                       >
-                        <item.icon className={cn(
-                          "h-5 w-5 shrink-0 transition-transform duration-200",
-                          isActive ? "text-primary" : "group-hover:scale-110"
-                        )} />
+                        <item.icon className={cn("h-4 w-4", isActive ? "text-primary" : "text-muted-foreground")} />
                         {item.name}
-                        {isActive && (
-                          <div className="ml-auto w-1.5 h-1.5 rounded-full bg-primary animate-pulse" />
-                        )}
                       </Link>
                     </li>
                   );

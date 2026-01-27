@@ -133,7 +133,7 @@ export default function CategoriesPage() {
             onSearch={setSearch}
           />
         </CardHeader>
-        <CardContent className="p-0">
+        <CardContent>
           {loading ? (
             <Loading text="Loading categories..." />
           ) : filteredCategories.length === 0 ? (

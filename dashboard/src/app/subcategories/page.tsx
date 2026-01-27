@@ -155,7 +155,7 @@ export default function SubcategoriesPage() {
 
       {categories.length === 0 && !loading && (
         <Card>
-          <CardContent className="p-0">
+          <CardContent>
             <EmptyState
               icon={Layers}
               title="Create categories first"
@@ -188,7 +188,7 @@ export default function SubcategoriesPage() {
               </select>
             </div>
           </CardHeader>
-          <CardContent className="p-0">
+          <CardContent>
             {loading ? (
               <Loading text="Loading subcategories..." />
             ) : filteredSubcategories.length === 0 ? (

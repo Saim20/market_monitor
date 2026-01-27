@@ -109,7 +109,7 @@ export default function SourcesPage() {
       </div>
 
       <Card>
-        <CardContent className="p-0">
+        <CardContent>
           {loading ? (
             <Loading text="Loading sources..." />
           ) : sources.length === 0 ? (

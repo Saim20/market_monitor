@@ -122,7 +122,7 @@ export default function BrandsPage() {
             onSearch={setSearch}
           />
         </CardHeader>
-        <CardContent className="p-0">
+        <CardContent>
           {loading ? (
             <Loading text="Loading brands..." />
           ) : filteredBrands.length === 0 ? (

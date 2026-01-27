@@ -160,7 +160,7 @@ export default function LogsPage() {
             </div>
           </div>
         </CardHeader>
-        <CardContent className="p-0">
+        <CardContent>
           {loading ? (
             <Loading text="Loading logs..." />
           ) : filteredLogs.length === 0 ? (

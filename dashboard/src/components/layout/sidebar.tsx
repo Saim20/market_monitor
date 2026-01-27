@@ -29,52 +29,48 @@ export function Sidebar() {
   const pathname = usePathname();
 
   return (
-    <aside className="w-64 bg-card flex flex-col h-full border-r border-border shadow-xl">
-      <div className="px-6 py-8 border-b border-border">
-        <div className="flex items-center gap-2 mb-1">
-          <div className="w-9 h-9 rounded-lg bg-primary/10 flex items-center justify-center ring-2 ring-primary/20">
-            <BarChart3 className="h-5 w-5 text-primary" />
+    <aside className="w-64 bg-card/50 backdrop-blur-xl flex flex-col h-full border-r border-border">
+      <div className="px-6 py-6 border-b border-border/50">
+        <div className="flex items-center gap-2">
+          <div className="flex h-8 w-8 items-center justify-center rounded-md bg-primary text-primary-foreground">
+            <BarChart3 className="h-5 w-5" />
           </div>
-          <h1 className="text-xl font-bold bg-gradient-to-r from-primary via-primary to-secondary bg-clip-text text-transparent">
+          <span className="font-semibold text-lg tracking-tight">
             Market Monitor
-          </h1>
+          </span>
         </div>
-        <p className="text-xs text-muted-foreground ml-11 font-medium tracking-wide">Price Intelligence</p>
       </div>
-      <nav className="flex-1 px-4 py-6 overflow-y-auto">
-        <ul className="space-y-1">
+      
+      <div className="flex-1 px-3 py-4 overflow-y-auto">
+        <nav className="space-y-1">
           {navigation.map((item) => {
             const isActive = pathname === item.href;
             return (
-              <li key={item.name}>
-                <Link
-                  href={item.href}
-                  className={cn(
-                    "flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition-all duration-200 group relative overflow-hidden",
-                    isActive
-                      ? "bg-primary/10 text-primary font-medium shadow-sm"
-                      : "text-muted-foreground hover:text-foreground hover:bg-muted/50 active:scale-[0.98]"
-                  )}
-                  style={isActive ? { boxShadow: '0 0 20px rgba(62, 207, 142, 0.15)' } : {}}
-                >
-                  <item.icon className={cn(
-                    "h-5 w-5 shrink-0 transition-transform duration-200",
-                    isActive ? "text-primary" : "group-hover:scale-110 group-hover:rotate-3"
-                  )} />
-                  {item.name}
-                  {isActive && (
-                    <div className="ml-auto w-1.5 h-1.5 rounded-full bg-primary animate-pulse" />
-                  )}
-                </Link>
-              </li>
+              <Link
+                key={item.name}
+                href={item.href}
+                className={cn(
+                  "flex items-center gap-3 px-3 py-2 text-sm font-medium rounded-md transition-colors",
+                  isActive
+                    ? "bg-primary/10 text-primary"
+                    : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                )}
+              >
+                <item.icon className={cn("h-4 w-4", isActive ? "text-primary" : "text-muted-foreground")} />
+                {item.name}
+              </Link>
             );
           })}
-        </ul>
-      </nav>
-      <div className="px-6 py-4 mt-auto border-t border-border bg-muted/30">
-        <div className="flex items-center gap-2 text-xs text-muted-foreground">
-          <div className="w-2 h-2 rounded-full bg-primary animate-pulse shadow-[0_0_8px_rgba(62,207,142,0.5)]" />
-          <span className="font-medium">System Online</span>
+        </nav>
+      </div>
+
+      <div className="p-4 border-t border-border/50">
+        <div className="flex items-center gap-3 px-2 py-2 rounded-md bg-muted/50 border border-border/50">
+          <div className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
+          <div className="flex flex-col">
+            <span className="text-xs font-medium text-foreground">System Status</span>
+            <span className="text-[10px] text-muted-foreground">All systems operational</span>
+          </div>
         </div>
       </div>
     </aside>

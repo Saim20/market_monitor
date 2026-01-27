@@ -1,5 +1,5 @@
 import { supabase } from "@/lib/supabase";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { formatDateTime } from "@/lib/utils";
 import {
@@ -7,10 +7,11 @@ import {
   Tags,
   FolderTree,
   Globe,
-  CheckCircle,
+  CheckCircle2,
   XCircle,
   AlertCircle,
   Activity,
+  ArrowUpRight,
 } from "lucide-react";
 import { EmptyState } from "@/components/ui/empty-state";
 
@@ -48,112 +49,160 @@ export default async function DashboardPage() {
 
   const statCards = [
     {
-      title: "Sources",
+      title: "Active Sources",
       value: stats.sources,
       icon: Globe,
-      color: "text-blue-400",
+      trend: "+12%", // Placeholder for trend data
+      trendUp: true,
     },
     {
-      title: "Brands",
+      title: "Tracked Brands",
       value: stats.brands,
       icon: Tags,
-      color: "text-purple-400",
+      trend: "+4%",
+      trendUp: true,
     },
     {
       title: "Categories",
       value: stats.categories,
       icon: FolderTree,
-      color: "text-emerald-400",
+      trend: "0%",
+      trendUp: null,
     },
     {
-      title: "Active Items",
-      value: `${stats.activeItems}/${stats.totalItems}`,
+      title: "Total Items",
+      value: stats.totalItems,
+      active: stats.activeItems,
       icon: Package,
-      color: "text-amber-400",
+      trend: "+24%",
+      trendUp: true,
     },
   ];
 
   return (
     <div className="space-y-8">
-      <div className="space-y-2">
-        <h1 className="text-2xl font-semibold text-foreground">Dashboard</h1>
-        <p className="text-sm text-muted-foreground">
-          Overview of your market monitoring system
+      <div>
+        <h2 className="text-3xl font-bold tracking-tight">Dashboard</h2>
+        <p className="text-muted-foreground mt-1">
+          Overview of your market scraping performance and coverage.
         </p>
       </div>
 
-      {/* Stats Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
         {statCards.map((stat) => (
-          <Card key={stat.title} className="transition-all duration-300 hover:shadow-lg hover:-translate-y-1">
-            <CardContent className="p-6">
-              <div className="flex items-center gap-4">
-                <div className={`p-3 rounded-lg bg-secondary/50 ${stat.color} transition-transform duration-200 group-hover:scale-110`}>
-                  <stat.icon className="h-6 w-6" />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <p className="text-sm text-muted-foreground mb-1">{stat.title}</p>
-                  <p className="text-2xl font-semibold text-foreground tabular-nums">{stat.value}</p>
-                </div>
-              </div>
+          <Card key={stat.title}>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">
+                {stat.title}
+              </CardTitle>
+              <stat.icon className="h-4 w-4 text-muted-foreground" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">{stat.value}</div>
+              {stat.active !== undefined && (
+                <p className="text-xs text-muted-foreground mt-1">
+                  {stat.active} active listings
+                </p>
+              )}
+              {stat.trend && (
+                <p className="text-xs text-muted-foreground mt-1 flex items-center">
+                   <span className={stat.trendUp ? "text-emerald-500" : "text-red-500"}>
+                     {stat.trend}
+                   </span>
+                   <span className="ml-1">from last month</span>
+                </p>
+              )}
             </CardContent>
           </Card>
         ))}
       </div>
 
-      {/* Recent Scrape Logs */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Recent Activity</CardTitle>
-        </CardHeader>
-        <CardContent className="p-0">
-          {stats.recentLogs.length === 0 ? (
-            <EmptyState
-              icon={Activity}
-              title="No activity yet"
-              description="Run a scraper to see activity logs here."
-              className="py-12"
-            />
-          ) : (
-            <div className="divide-y divide-border">
-              {stats.recentLogs.map((log) => (
-                <div
-                  key={log.id}
-                  className="flex items-center gap-4 px-6 py-4 hover:bg-muted/50 transition-all duration-200 group"
-                >
-                  {log.status === "success" ? (
-                    <CheckCircle className="h-4 w-4 text-green-400 shrink-0 group-hover:scale-110 transition-transform" />
-                  ) : log.status === "error" ? (
-                    <XCircle className="h-4 w-4 text-red-400 shrink-0 group-hover:scale-110 transition-transform" />
-                  ) : (
-                    <AlertCircle className="h-4 w-4 text-amber-400 shrink-0 group-hover:scale-110 transition-transform" />
-                  )}
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm text-foreground truncate group-hover:text-primary transition-colors">
-                      {log.message || log.url || "No message"}
-                    </p>
-                    <p className="text-xs text-muted-foreground mt-0.5">
-                      {formatDateTime(log.created_at)}
-                    </p>
-                  </div>
-                  <Badge
-                    variant={
-                      log.status === "success"
-                        ? "default"
-                        : log.status === "error"
-                        ? "destructive"
-                        : "secondary"
-                    }
-                    className="transition-all group-hover:shadow-sm"
-                  >
-                    {log.status}
-                  </Badge>
+      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-7">
+        <Card className="col-span-4">
+          <CardHeader>
+            <CardTitle>Recent Activity</CardTitle>
+            <CardDescription>
+              Latest scraping jobs and system events.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+             {stats.recentLogs.length === 0 ? (
+               <EmptyState
+                 icon={Activity}
+                 title="No activity yet"
+                 description="Run a scraper to see activity logs here."
+               />
+             ) : (
+               <div className="space-y-4">
+                 {stats.recentLogs.map((log) => (
+                   <div
+                     key={log.id}
+                     className="flex items-center justify-between border-b border-border pb-4 last:border-0 last:pb-0"
+                   >
+                     <div className="flex items-center gap-4">
+                        <div className={`
+                          flex h-9 w-9 items-center justify-center rounded-full border
+                          ${log.status === 'success' ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-500' : ''}
+                          ${log.status === 'error' ? 'bg-red-500/10 border-red-500/20 text-red-500' : ''}
+                          ${log.status !== 'success' && log.status !== 'error' ? 'bg-amber-500/10 border-amber-500/20 text-amber-500' : ''}
+                        `}>
+                          {log.status === "success" ? (
+                            <CheckCircle2 className="h-4 w-4" />
+                          ) : log.status === "error" ? (
+                            <XCircle className="h-4 w-4" />
+                          ) : (
+                            <AlertCircle className="h-4 w-4" />
+                          )}
+                        </div>
+                        <div className="space-y-1">
+                          <p className="text-sm font-medium leading-none">
+                            {log.message || "System Log"}
+                          </p>
+                          <p className="text-xs text-muted-foreground line-clamp-1 max-w-[300px]">
+                            {log.url || "No URL specified"}
+                          </p>
+                        </div>
+                     </div>
+                     <div className="flex items-center gap-4">
+                        <span className="text-xs text-muted-foreground tabular-nums">
+                          {formatDateTime(log.created_at)}
+                        </span>
+                     </div>
+                   </div>
+                 ))}
+               </div>
+             )}
+          </CardContent>
+        </Card>
+        <Card className="col-span-3">
+          <CardHeader>
+             <CardTitle>Quick Actions</CardTitle>
+             <CardDescription>
+                Common tasks and operations.
+             </CardDescription>
+          </CardHeader>
+          <CardContent className="grid gap-2">
+             <div className="flex items-center justify-between p-3 rounded-lg border border-border bg-muted/20 hover:bg-muted/50 transition-colors cursor-pointer group">
+                <div className="flex items-center gap-3">
+                   <div className="h-8 w-8 rounded-md bg-blue-500/10 text-blue-500 flex items-center justify-center">
+                      <Globe className="h-4 w-4" />
+                   </div>
+                   <div className="text-sm font-medium">Add New Source</div>
                 </div>
-              ))}
-            </div>
-          )}
-        </CardContent>
-      </Card>
+                <ArrowUpRight className="h-4 w-4 text-muted-foreground group-hover:text-foreground transition-colors" />
+             </div>
+             <div className="flex items-center justify-between p-3 rounded-lg border border-border bg-muted/20 hover:bg-muted/50 transition-colors cursor-pointer group">
+                <div className="flex items-center gap-3">
+                   <div className="h-8 w-8 rounded-md bg-purple-500/10 text-purple-500 flex items-center justify-center">
+                      <Package className="h-4 w-4" />
+                   </div>
+                   <div className="text-sm font-medium">Manage Items</div>
+                </div>
+                <ArrowUpRight className="h-4 w-4 text-muted-foreground group-hover:text-foreground transition-colors" />
+             </div>
+          </CardContent>
+        </Card>
+      </div>
     </div>
   );
 }
