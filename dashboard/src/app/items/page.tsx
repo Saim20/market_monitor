@@ -368,7 +368,7 @@ export default function ItemsPage() {
                         )}
                       </TableCell>
                       <TableCell className="hidden xl:table-cell">
-                        <Badge 
+                        <Badge
                           variant={item.origin === "local" ? "default" : "secondary"}
                           className={item.origin === "local" ? "bg-green-600" : "bg-blue-600"}
                         >
@@ -545,12 +545,14 @@ export default function ItemsPage() {
                   setFormData({ ...formData, is_active: checked })
                 }
               />
-              <div>
+              <div className="pl-4">
                 <label className="text-sm font-medium text-foreground">
-                  Active
+                  {formData.is_active ? "Active" : "Inactive"}
                 </label>
                 <p className="text-xs text-muted-foreground">
-                  Include in scraping operations
+                  {formData.is_active
+                    ? "Item will be included in scraping."
+                    : "Item will be excluded from scraping."}
                 </p>
               </div>
             </div>

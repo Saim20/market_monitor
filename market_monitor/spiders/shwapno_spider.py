@@ -104,8 +104,59 @@ class ShwapnoSpider(BaseMarketSpider):
         else:
             clean_unit_text = ""
         
-        # Check name for numbers + unit (e.g. "5 kg")
-        if product_name:
+        # Try to extract unit from productUomOptions in JSON data
+        # Look for "productUomOptions":[{"name":"1kg","isPreSelected":true...
+        uom_unit_text = None
+        for script in script_contents:
+            if 'productUomOptions' in script and 'isPreSelected' in script:
+                # Try to extract the selected UOM option name
+                # Look for pattern like: "name":"1kg","unitValue":1000,"isPreSelected":true
+                uom_match = re.search(r'\\"name\\":\\"([^"]+)\\"[^}]*\\"isPreSelected\\":true', script)
+                if uom_match:
+                    uom_unit_text = uom_match.group(1)
+                    break
+        
+        # If we found UOM unit text (e.g., "1kg", "500gm"), use it
+        if uom_unit_text:
+            # Extract quantity and unit from UOM text (e.g., "1kg" -> "1 kg")
+            uom_vol_match = re.search(r'(\d+(?:\.\d+)?)\s*(kg|gm|g|l|ml|ltr|liter|pcs|piece|pc)', uom_unit_text, re.IGNORECASE)
+            if uom_vol_match:
+                combined_volume_text = f"{uom_vol_match.group(1)} {uom_vol_match.group(2)}"
+                volume = combined_volume_text
+        
+        # If no UOM found, try to extract "per XYZ" format from the visible page content
+        # Look for patterns like "per 1kg", "per kg", "per 500g", etc.
+        if not volume:
+            per_unit_match = None
+            page_text = response.css('body ::text').getall()
+            for text in page_text:
+                text = text.strip()
+                # Match "per X unit" or "per unit" patterns
+                per_match = re.search(r'per\s+(\d+(?:\.\d+)?)\s*(kg|gm|g|l|ml|ltr|liter|pcs|piece)', text, re.IGNORECASE)
+                if per_match:
+                    per_unit_match = per_match
+                    break
+                # Also check for just "per unit" without number (implies "per 1 unit")
+                per_match_simple = re.search(r'per\s+(kg|gm|g|l|ml|ltr|liter|pcs|piece)', text, re.IGNORECASE)
+                if per_match_simple:
+                    # Create a match object with quantity = 1
+                    per_unit_match = per_match_simple
+                    break
+            
+            # If we found "per X unit" pattern, use it
+            if per_unit_match:
+                if len(per_unit_match.groups()) == 2:  # Has quantity and unit
+                    quantity = per_unit_match.group(1)
+                    unit_name = per_unit_match.group(2)
+                    combined_volume_text = f"{quantity} {unit_name}"
+                    volume = combined_volume_text
+                else:  # Only has unit (implies "per 1 unit")
+                    unit_name = per_unit_match.group(1)
+                    combined_volume_text = f"1 {unit_name}"
+                    volume = combined_volume_text
+        
+        # If still no volume, check product name for numbers + unit (e.g. "5 kg")
+        if not volume and product_name:
             name_vol_match = re.search(r'(\d+(?:\.\d+)?)\s*(kg|gm|g|l|ml|ltr|liter|pcs|piece)', product_name, re.IGNORECASE)
             if name_vol_match:
                 combined_volume_text = f"{name_vol_match.group(1)} {name_vol_match.group(2)}"
@@ -113,7 +164,7 @@ class ShwapnoSpider(BaseMarketSpider):
             elif clean_unit_text:
                 volume = f"1 {clean_unit_text}"  # Default to 1 unit if not specified in name
                 combined_volume_text = volume
-        elif clean_unit_text:
+        elif not volume and clean_unit_text:
             volume = f"1 {clean_unit_text}"
             combined_volume_text = volume
         

@@ -27,19 +27,22 @@ import { supabaseAdmin } from "@/lib/supabase";
 **Server Components** (default, use for data fetching):
 - [src/app/page.tsx](src/app/page.tsx) - Dashboard stats with `async` functions
 - Direct `supabase.from().select()` calls at top level
+- Parallel data fetching with `Promise.all()` for optimal performance
 
 **Client Components** (when needed):
 - Pages with forms, filters, modals: [src/app/items/page.tsx](src/app/items/page.tsx)
-- Must have `"use client"` directive
-- Use `useEffect` + state for data fetching
+- Must have `"use client"` directive at top of file
+- Use `useEffect` + state for data fetching and filtering
 - All [src/components/](src/components/) are client components
 
 ## Development Workflow
 
 ### Commands (using Bun, not npm/yarn)
 ```bash
-bun run dev          # Start dev server with Turbopack
+bun run dev          # Start dev server (uses Turbopack for fast refresh)
 bun run build        # Production build
+bun run start        # Run production server
+bun run lint         # Run Next.js linter
 bun run gen:types    # Regenerate database.types.ts from Supabase schema
 bun install <pkg>    # Add dependencies
 ```
@@ -52,10 +55,10 @@ bun install <pkg>    # Add dependencies
 
 ### Environment Variables
 Required in `.env.local`:
-```
-NEXT_PUBLIC_SUPABASE_URL=
-NEXT_PUBLIC_SUPABASE_ANON_KEY=
-SUPABASE_SECRET_KEY=         # Optional, for admin operations
+```env
+NEXT_PUBLIC_SUPABASE_URL=your_supabase_url
+NEXT_PUBLIC_SUPABASE_ANON_KEY=your_supabase_anon_key
+SUPABASE_SECRET_KEY=your_supabase_secret_key  # Optional, for admin operations
 ```
 
 ## Code Conventions
@@ -63,23 +66,25 @@ SUPABASE_SECRET_KEY=         # Optional, for admin operations
 ### Styling System
 - **Tailwind v4** with CSS variables for theming
 - Dark theme enforced via `className="dark"` in [src/app/layout.tsx](src/app/layout.tsx)
-- HSL color system defined in [src/app/globals.css](src/app/globals.css)
+- Custom color system defined in [src/app/globals.css](src/app/globals.css) using CSS custom properties
 - Use `cn()` utility from [src/lib/utils.ts](src/lib/utils.ts) for conditional classes
+- Tailwind 4 uses `@import "tailwindcss"` and `@plugin` directives in CSS
 
 ### Component Patterns
 
 **CRUD Pages** (see [src/app/items/page.tsx](src/app/items/page.tsx) as canonical example):
 1. Client component with local state for data + filters
-2. `fetchData()` fetches all related entities via `Promise.all()`
-3. `useEffect` for filtering local state (search, dropdown filters)
+2. `fetchData()` fetches all related entities via `Promise.all()` on mount
+3. Separate `useEffect` for filtering local state (search, dropdown filters)
 4. Modal-based create/edit with shared `formData` state
-5. Inline delete with optimistic updates
+5. Inline delete with optimistic updates (remove from state immediately)
+6. Loading states with [src/components/ui/loading.tsx](src/components/ui/loading.tsx)
 
 **UI Components** ([src/components/ui/](src/components/ui/)):
-- Custom components, NOT shadcn/ui (despite similar patterns)
+- Custom components, NOT shadcn/ui (despite similar patterns and dependencies)
 - All accept `className` prop and use `cn()` for merging
-- Icons from `lucide-react`
-- See [src/components/ui/table.tsx](src/components/ui/table.tsx) for composable API pattern
+- Icons from `lucide-react` package
+- Composable patterns: see [src/components/ui/table.tsx](src/components/ui/table.tsx) for example
 
 **Data Fetching Joins**:
 ```typescript
@@ -87,7 +92,15 @@ SUPABASE_SECRET_KEY=         # Optional, for admin operations
 const { data } = await supabase
   .from("items")
   .select("*, sources(*), brands(*), subcategories(*, categories(*))")
-  .eq("is_active", true);
+  .eq("is_active", true)
+  .order("created_at", { ascending: false });
+
+// Type the result with intersection types
+type ItemWithRelations = Item & {
+  sources: Source;
+  brands: Brand;
+  subcategories: Subcategory & { categories: Category };
+};
 ```
 
 ### Formatting Utilities
@@ -101,7 +114,7 @@ formatPrice(price)     // "৳123.45" (Bangladeshi Taka)
 - App Router with pages in [src/app/](src/app/)
 - Layout with persistent sidebar ([src/components/layout/sidebar.tsx](src/components/layout/sidebar.tsx))
 - Mobile: Collapsible header ([src/components/layout/mobile-header.tsx](src/components/layout/mobile-header.tsx))
-- Navigation defined in `sidebar.tsx` - update for new pages
+- Navigation links defined in `sidebar.tsx` - update when adding new pages
 
 ## Analytics Implementation
 [src/app/analytics/page.tsx](src/app/analytics/page.tsx) shows complex patterns:
@@ -109,10 +122,12 @@ formatPrice(price)     // "৳123.45" (Bangladeshi Taka)
 - Price history charts with Recharts
 - Aggregation queries on `daily_entries` table
 - Time range filtering (`7d`, `30d`, `90d`, `all`)
+- Nested queries with multiple joins for statistical analysis
 
 ## Common Pitfalls
-- **Don't use npm/yarn** - this project uses Bun exclusively
-- **Import path aliases** - always use `@/*` for `src/*` imports
-- **Type imports** - use `import type { }` for type-only imports
+- **Don't use npm/yarn** - this project uses Bun exclusively for all package management
+- **Import path aliases** - always use `@/*` for `src/*` imports (configured in tsconfig.json)
+- **Type imports** - use `import type { }` for type-only imports to avoid runtime overhead
 - **Supabase select syntax** - nested relations use parentheses: `table(*, related(*))`
 - **Client components** - must add `"use client"` if using hooks or event handlers
+- **Empty states** - use [src/components/ui/empty-state.tsx](src/components/ui/empty-state.tsx) for empty lists/tables
