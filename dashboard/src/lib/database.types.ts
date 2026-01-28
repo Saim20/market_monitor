@@ -110,6 +110,7 @@ export type Database = {
           created_at: string | null
           id: string
           is_active: boolean | null
+          origin: string | null
           processing: string | null
           source_id: string
           subcategory_id: string
@@ -121,6 +122,7 @@ export type Database = {
           created_at?: string | null
           id?: string
           is_active?: boolean | null
+          origin?: string | null
           processing?: string | null
           source_id: string
           subcategory_id: string
@@ -132,6 +134,7 @@ export type Database = {
           created_at?: string | null
           id?: string
           is_active?: boolean | null
+          origin?: string | null
           processing?: string | null
           source_id?: string
           subcategory_id?: string

@@ -22,6 +22,7 @@ PostgreSQL schema managed via [schema.sql](schema.sql). Key tables:
 - **items**: Products to scrape, linked to source, brand, and subcategory
   - `variety`: Product variant (e.g., "Hilsa", "Rohu" for fish, "Miniket" for rice)
   - `processing`: Processing state that affects price (e.g., "Cut", "Whole", "Filleted")
+  - `origin`: Product origin - "local" for locally produced/grown goods, "foreign" for imported items
   - `is_active`: Soft delete flag (FALSE = don't scrape)
 - **daily_entries**: Scraped price data with timestamps
   - `normalized_price` and `unit` enable cross-product price comparison
@@ -233,6 +234,48 @@ All prices converted to standard units for cross-product comparison:
 - **Volumes** → per liter (ml converted: 500ml → 0.5L)
 - **Pieces** → per piece (`pcs` or `pc` in volume text)
 - **Unknown** → `'unit'` (no conversion, raw price)
+
+### Standard Units and Measurement Guidelines
+
+**Weight Standards:**
+- Base unit: **kilogram (kg)**
+- Common conversions:
+  - 1000 grams (g/gm) = 1 kg
+  - 500g → 0.5 kg
+  - 250g → 0.25 kg
+- Always normalize to per-kg pricing for comparison
+- Examples: Rice, flour, lentils, vegetables, meat, fish
+
+**Volume Standards:**
+- Base unit: **liter (L)**
+- Common conversions:
+  - 1000 milliliters (ml) = 1 L
+  - 500ml → 0.5 L
+  - 250ml → 0.25 L
+- Always normalize to per-liter pricing for comparison
+- Examples: Oil, milk, beverages, liquid soap
+
+**Count Standards:**
+- Base unit: **piece (pcs)**
+- Individual items sold by count: eggs, fruits, packaged goods
+- Extract count from text: "12 pcs", "6 eggs", "4 pack"
+- Normalize to per-piece pricing when count is specified
+
+**Bangladesh-Specific Considerations:**
+- Metric system used (kg, L, not lb, oz, gallons)
+- Common package sizes: 1kg, 2kg, 5kg bags for staples
+- Loose items often sold in grams (vegetables, spices)
+- Traditional units (seer, maund) should be converted to kg if encountered
+
+**Origin Field Standards:**
+- `local`: Domestically produced or grown in Bangladesh
+  - Examples: Local rice (Miniket, Nazirshail), local vegetables, local fish
+  - Benefits: No import duties, usually fresher, supports local economy
+- `foreign`: Imported goods from other countries
+  - Examples: Foreign apples, imported cooking oil, foreign cheese
+  - Considerations: Import duties applied, may affect pricing
+- Default to `local` when uncertain for Bangladesh-specific items
+- Check product descriptions, brand origins, or packaging info for clues
 
 **Implementation in spiders:**
 ```python

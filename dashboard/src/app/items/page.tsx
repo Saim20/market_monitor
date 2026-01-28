@@ -45,6 +45,7 @@ type ItemWithRelations = {
   url: string;
   variety: string | null;
   processing: string | null;
+  origin: string | null;
   source_id: string;
   brand_id: string;
   subcategory_id: string;
@@ -69,12 +70,14 @@ export default function ItemsPage() {
   const [filterSource, setFilterSource] = useState("");
   const [filterCategory, setFilterCategory] = useState("");
   const [filterActive, setFilterActive] = useState<string>("all");
+  const [filterOrigin, setFilterOrigin] = useState<string>("all");
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<ItemWithRelations | null>(null);
   const [formData, setFormData] = useState({
     url: "",
     variety: "",
     processing: "",
+    origin: "local",
     source_id: "",
     brand_id: "",
     subcategory_id: "",
@@ -115,8 +118,14 @@ export default function ItemsPage() {
       );
     }
 
+    if (filterOrigin !== "all") {
+      filtered = filtered.filter(
+        (item) => item.origin === filterOrigin
+      );
+    }
+
     setFilteredItems(filtered);
-  }, [items, search, filterSource, filterCategory, filterActive]);
+  }, [items, search, filterSource, filterCategory, filterActive, filterOrigin]);
 
   async function fetchData() {
     setLoading(true);
@@ -152,6 +161,7 @@ export default function ItemsPage() {
       url: "",
       variety: "",
       processing: "",
+      origin: "local",
       source_id: sources[0]?.id || "",
       brand_id: brands[0]?.id || "",
       subcategory_id: subcategories[0]?.id || "",
@@ -166,6 +176,7 @@ export default function ItemsPage() {
       url: item.url,
       variety: item.variety || "",
       processing: item.processing || "",
+      origin: item.origin || "local",
       source_id: item.source_id,
       brand_id: item.brand_id,
       subcategory_id: item.subcategory_id,
@@ -261,7 +272,7 @@ export default function ItemsPage() {
                 onSearch={setSearch}
                 className="w-full"
               />
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
                 <select
                   value={filterSource}
                   onChange={(e) => setFilterSource(e.target.value)}
@@ -285,6 +296,15 @@ export default function ItemsPage() {
                       {c.name}
                     </option>
                   ))}
+                </select>
+                <select
+                  value={filterOrigin}
+                  onChange={(e) => setFilterOrigin(e.target.value)}
+                  className="flex h-9 w-full rounded-lg bg-input px-3 py-2 text-sm text-foreground transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-1 focus:ring-offset-background"
+                >
+                  <option value="all">All Origins</option>
+                  <option value="local">Local</option>
+                  <option value="foreign">Foreign</option>
                 </select>
                 <select
                   value={filterActive}
@@ -314,9 +334,10 @@ export default function ItemsPage() {
                     <TableHead className="w-16">Active</TableHead>
                     <TableHead>Brand / Variety</TableHead>
                     <TableHead className="hidden lg:table-cell">Processing</TableHead>
+                    <TableHead className="hidden xl:table-cell">Origin</TableHead>
                     <TableHead className="hidden md:table-cell">Category</TableHead>
                     <TableHead className="hidden sm:table-cell">Source</TableHead>
-                    <TableHead className="hidden xl:table-cell">URL</TableHead>
+                    <TableHead className="hidden 2xl:table-cell">URL</TableHead>
                     <TableHead className="w-20">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -346,6 +367,14 @@ export default function ItemsPage() {
                           <span className="text-muted-foreground">—</span>
                         )}
                       </TableCell>
+                      <TableCell className="hidden xl:table-cell">
+                        <Badge 
+                          variant={item.origin === "local" ? "default" : "secondary"}
+                          className={item.origin === "local" ? "bg-green-600" : "bg-blue-600"}
+                        >
+                          {item.origin === "local" ? "Local" : "Foreign"}
+                        </Badge>
+                      </TableCell>
                       <TableCell className="hidden md:table-cell">
                         <span className="text-muted-foreground text-sm">
                           {item.subcategories.categories.name} → {item.subcategories.name}
@@ -354,7 +383,7 @@ export default function ItemsPage() {
                       <TableCell className="hidden sm:table-cell">
                         <Badge variant="secondary">{item.sources.name}</Badge>
                       </TableCell>
-                      <TableCell className="hidden xl:table-cell">
+                      <TableCell className="hidden 2xl:table-cell">
                         <a
                           href={item.url}
                           target="_blank"
@@ -491,6 +520,23 @@ export default function ItemsPage() {
                 }
                 placeholder="e.g., Cut, Whole, Filleted"
               />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="origin">Origin</Label>
+              <Select
+                value={formData.origin}
+                onValueChange={(val) =>
+                  setFormData({ ...formData, origin: val })
+                }
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="Select origin" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="local">Local (Bangladesh-produced)</SelectItem>
+                  <SelectItem value="foreign">Foreign (Imported)</SelectItem>
+                </SelectContent>
+              </Select>
             </div>
             <div className="flex items-center gap-3 p-3 rounded-lg bg-muted/30">
               <Switch

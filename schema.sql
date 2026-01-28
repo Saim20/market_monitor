@@ -60,6 +60,7 @@ CREATE TABLE items (
     url TEXT NOT NULL UNIQUE,
     variety TEXT,  -- e.g., "Miniket", "Red", "Brown", or fish name like "Hilsa", "Rohu"
     processing TEXT,  -- e.g., "Cut", "Whole", "Filleted", "Sliced" - for items where processing affects price
+    origin TEXT DEFAULT 'local' CHECK (origin IN ('local', 'foreign')),  -- Product origin: local (Bangladesh-produced) or foreign (imported)
     source_id UUID NOT NULL REFERENCES sources(id) ON DELETE CASCADE,
     brand_id UUID NOT NULL REFERENCES brands(id) ON DELETE RESTRICT,
     subcategory_id UUID NOT NULL REFERENCES subcategories(id) ON DELETE RESTRICT,
@@ -70,6 +71,7 @@ CREATE TABLE items (
 -- Index for faster lookups by source
 CREATE INDEX idx_items_source_id ON items(source_id);
 CREATE INDEX idx_items_is_active ON items(is_active);
+CREATE INDEX idx_items_origin ON items(origin);
 
 -- =====================
 -- DAILY ENTRIES TABLE
@@ -121,6 +123,7 @@ SELECT
     i.url,
     i.variety,
     i.processing,
+    i.origin,
     i.is_active,
     s.name AS source_name,
     s.spider_name,
