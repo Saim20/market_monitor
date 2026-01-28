@@ -27,6 +27,8 @@ PostgreSQL schema managed via [schema.sql](schema.sql). Key tables:
 - **daily_entries**: Scraped price data with timestamps
   - `normalized_price` and `unit` enable cross-product price comparison
   - `scraped_at` tracks actual scrape time (may differ from insert time)
+  - `is_on_sale`: Boolean flag indicating if product has a discount (default: FALSE)
+  - `original_price`: MRP/original price before discount (nullable, only set when is_on_sale=TRUE)
 - **scrape_logs**: Error and success logging with stack traces
 
 Migrations live in [migrations/](migrations/) directory. Run manually in Supabase SQL editor.
@@ -206,7 +208,9 @@ def parse_product(self, response, item_data: dict) -> Optional[dict]:
         'normalized_price': float,  # Price per standard unit
         'unit': str,  # 'kg', 'L', 'pcs', or 'unit'
         'in_stock': bool,
-        'stock_status': str  # e.g., "In Stock", "Limited"
+        'stock_status': str,  # e.g., "In Stock", "Limited"
+        'is_on_sale': bool,  # Whether product has a discount
+        'original_price': float  # Optional: MRP before discount (omit if not on sale)
     }
 ```
 
@@ -289,6 +293,94 @@ elif unit in ['ml']:
 ```
 
 This allows comparing "500g @ ৳50" vs "1kg @ ৳90" → both become per-kg prices.
+
+## Sale Price Tracking
+
+Both Chaldal and Shwapno spiders track product discounts using a 2-field system:
+
+### Database Schema
+- `is_on_sale` (BOOLEAN, default FALSE): Flag indicating product has a discount
+- `original_price` (DECIMAL(10,2), nullable): MRP/original price before discount
+
+### Implementation Patterns
+
+**Chaldal Spider:**
+```python
+# Extract MRP from HTML structure
+# <div class="fullPrice"><span>MRP ৳ </span><span>20</span></div>
+original_price = None
+mrp_text = response.css('div.fullPrice span::text').getall()
+if mrp_text and len(mrp_text) >= 2:
+    full_text = ''.join(mrp_text)
+    if 'MRP' in full_text:
+        mrp_match = re.search(r'MRP.*?(\d+(?:\.\d+)?)', full_text)
+        if mrp_match:
+            original_price = float(mrp_match.group(1))
+
+return {
+    # ...other fields...
+    'is_on_sale': original_price is not None
+}
+if original_price is not None:
+    result['original_price'] = original_price
+```
+
+**Shwapno Spider:**
+```python
+# Extract from JSON embedded in HTML
+# Pattern: "oldPriceValue":"65.00","priceValue":"61.00"
+original_price_match = re.search(r'"oldPriceValue"\s*:\s*"([\d.]+)"', html)
+current_price_match = re.search(r'"priceValue"\s*:\s*"([\d.]+)"', html)
+
+if original_price_match and current_price_match:
+    original_price = float(original_price_match.group(1))
+    current_price = float(current_price_match.group(1))
+    
+    if original_price > current_price:
+        return {
+            # ...other fields...
+            'is_on_sale': True,
+            'original_price': original_price
+        }
+```
+
+### Key Rules
+- **Only include `original_price` when `is_on_sale=True`**: Don't send `original_price` field at all for regular products
+- **Validate discount exists**: Ensure `original_price > raw_price` before marking as sale
+- **Handle missing data gracefully**: If MRP/original price not found, treat as regular product (is_on_sale=False)
+- **Never fail on missing sale data**: Sale fields are optional; scrape continues even if not found
+
+### Testing Sale Detection
+
+**Test products with discounts:**
+- Chaldal: Green Chilli (৳16 sale, ৳20 MRP)
+- Shwapno: Vaseline (৳61 sale, ৳65 original)
+
+**Test products without discounts:**
+- Should return `is_on_sale: False`
+- Should NOT include `original_price` field in return dict
+
+**Test script pattern:**
+```python
+result = spider.parse_product(response, item_data)
+if result.get('is_on_sale'):
+    assert result.get('original_price') is not None
+    assert result['original_price'] > result['raw_price']
+    print(f"🔥 Sale: ৳{result['raw_price']} (was ৳{result['original_price']})")
+else:
+    assert 'original_price' not in result or result.get('original_price') is None
+```
+
+### Migration
+Migration file: [migrations/004_add_sale_price_fields.sql](migrations/004_add_sale_price_fields.sql)
+
+```sql
+ALTER TABLE daily_entries 
+ADD COLUMN is_on_sale BOOLEAN DEFAULT FALSE,
+ADD COLUMN original_price DECIMAL(10, 2);
+```
+
+Execute in Supabase SQL Editor before running updated spiders.
 
 ## Testing & Debugging
 
