@@ -44,6 +44,18 @@ class ChaldalSpider(BaseMarketSpider):
             logger.warning(f"No price found for: {response.url}")
             return None
         
+        # Check for MRP (original price) if product is on sale
+        # MRP appears in <div class="fullPrice"><span>MRP ৳ </span><span>20</span></div>
+        original_price = None
+        mrp_text = response.css('div.fullPrice span::text').getall()
+        if mrp_text and len(mrp_text) >= 2:
+            # Join text nodes and extract number after "MRP"
+            full_text = ''.join(mrp_text)
+            if 'MRP' in full_text:
+                mrp_match = re.search(r'MRP.*?(\d+(?:\.\d+)?)', full_text)
+                if mrp_match:
+                    original_price = float(mrp_match.group(1))
+        
         # Extract stock status from schema.org markup
         availability = response.css('link[itemprop="availability"]::attr(href)').get()
         
@@ -70,14 +82,21 @@ class ChaldalSpider(BaseMarketSpider):
         clean_price = float(price_value)
         clean_unit = self._extract_unit_price(clean_price, volume_text)
         
-        return {
+        result = {
             'raw_price': clean_price,
             'volume': volume_text.strip() if volume_text else None,
             'normalized_price': clean_unit['price'],
             'unit': clean_unit['unit'],
             'in_stock': in_stock,
-            'stock_status': stock_message
+            'stock_status': stock_message,
+            'is_on_sale': original_price is not None
         }
+        
+        # Add original price if product is on sale
+        if original_price is not None:
+            result['original_price'] = original_price
+        
+        return result
     
     def _extract_unit_price(self, price: float, volume_text: str) -> dict:
         """

@@ -93,8 +93,13 @@ class BaseMarketSpider(scrapy.Spider):
                     'unit': product_data.get('unit'),
                     'in_stock': product_data.get('in_stock', True),
                     'stock_status': product_data.get('stock_status', 'Unknown'),
-                    'scraped_at': scraped_at
+                    'scraped_at': scraped_at,
+                    'is_on_sale': product_data.get('is_on_sale', False),
                 }
+                
+                # Add original_price only if product is on sale
+                if product_data.get('original_price') is not None:
+                    daily_entry['original_price'] = product_data.get('original_price')
                 
                 # Insert into database
                 result = self.db.insert_daily_entry(daily_entry)

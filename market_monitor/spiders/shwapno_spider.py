@@ -36,6 +36,7 @@ class ShwapnoSpider(BaseMarketSpider):
         
         # Extract all script tags and search for product data
         raw_price = None
+        original_price = None
         stock_status_text = None
         unit_text = None
         product_name = None
@@ -46,11 +47,17 @@ class ShwapnoSpider(BaseMarketSpider):
         script_contents = response.css('script::text').getall()
         
         for script in script_contents:
-            # Search for priceValue
+            # Search for price data including sale information
+            # Look for the price object: {"oldPrice":"৳65","oldPriceValue":65,"price":"৳61","priceValue":61,...}
             if raw_price is None and 'priceValue' in script:
                 price_match = re.search(r'priceValue\\":\s*([\d\.]+)', script)
                 if price_match:
                     raw_price = float(price_match.group(1))
+                
+                # Check for old price (pre-discount price)
+                old_price_match = re.search(r'oldPriceValue\\":\s*([\d\.]+)', script)
+                if old_price_match:
+                    original_price = float(old_price_match.group(1))
             
             # Search for stockAvailability
             if stock_status_text is None and 'stockAvailability' in script:
@@ -103,6 +110,17 @@ class ShwapnoSpider(BaseMarketSpider):
             clean_unit_text = re.sub(r'\{[^}]*\}', '', unit_text).strip()
         else:
             clean_unit_text = ""
+        
+        # First, try to extract volume from URL slug (most reliable for packaged products)
+        # URLs are like: https://www.shwapno.com/aci-pure-salt-1kg or /ispahani-mirzapore-bestleaf-400gm-poly-bag
+        url_path = response.url.split('/')[-1]  # Get last part of URL
+        url_vol_match = re.search(r'[-_](\d+(?:\.\d+)?)(kg|gm|g|l|ml|ltr|liter)(?:[-_]|$)', url_path, re.IGNORECASE)
+        if url_vol_match:
+            quantity = url_vol_match.group(1)
+            unit_name = url_vol_match.group(2)
+            combined_volume_text = f"{quantity} {unit_name}"
+            volume = combined_volume_text
+            logger.info(f"Extracted volume from URL: {volume}")
         
         # Try to extract unit from productUomOptions in JSON data
         # Look for "productUomOptions":[{"name":"1kg","isPreSelected":true...
@@ -171,14 +189,21 @@ class ShwapnoSpider(BaseMarketSpider):
         # Normalize
         clean_unit = self._extract_unit_price(raw_price, combined_volume_text)
         
-        return {
+        result = {
             'raw_price': raw_price,
             'volume': volume,
             'normalized_price': clean_unit['price'],
             'unit': clean_unit['unit'],
             'in_stock': in_stock,
-            'stock_status': stock_status
+            'stock_status': stock_status,
+            'is_on_sale': original_price is not None
         }
+        
+        # Add original price if product is on sale
+        if original_price is not None:
+            result['original_price'] = original_price
+        
+        return result
     
     def _extract_unit_price(self, price: float, volume_text: str) -> dict:
         """
