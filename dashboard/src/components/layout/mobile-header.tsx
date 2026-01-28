@@ -66,7 +66,7 @@ export function MobileHeader() {
           />
 
           {/* Slide-out Panel */}
-          <div className="lg:hidden fixed inset-y-0 right-0 z-50 w-72 bg-background border-l border-border shadow-2xl animate-in slide-in-from-right duration-300">
+          <div className="lg:hidden fixed inset-y-0 right-0 z-50 w-72 bg-surface-primary border-l border-border shadow-2xl animate-in slide-in-from-right duration-300">
             <div className="flex items-center justify-between px-6 py-4 border-b border-border">
               <span className="font-semibold">Navigation</span>
               <button

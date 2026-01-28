@@ -309,7 +309,7 @@ export default function AnalyticsPage() {
                     <span className="text-xs text-muted-foreground hidden sm:inline">
                       {formatPrice(cat.oldPrice)} → {formatPrice(cat.newPrice)}
                     </span>
-                    <div className="flex items-center gap-1 min-w-[60px] justify-end">
+                    <div className="flex items-center gap-1 min-w-15 justify-end">
                       {cat.changePercent > 0 ? (
                         <TrendingUp className="h-3.5 w-3.5 text-red-400" />
                       ) : cat.changePercent < 0 ? (
@@ -383,34 +383,36 @@ export default function AnalyticsPage() {
             <div className="h-64">
               <ResponsiveContainer width="100%" height="100%">
                 <LineChart data={priceHistory} margin={{ left: 0, right: 10 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--muted))" />
+                  <CartesianGrid strokeDasharray="3 3" stroke="var(--theme-border-secondary)" opacity={0.3} />
                   <XAxis
                     dataKey="date"
-                    stroke="hsl(var(--muted-foreground))"
+                    stroke="var(--theme-fg-secondary)"
                     fontSize={10}
                     tickMargin={8}
                   />
                   <YAxis
-                    stroke="hsl(var(--muted-foreground))"
+                    stroke="var(--theme-fg-secondary)"
                     fontSize={10}
                     tickFormatter={(value) => `৳${value}`}
                     width={45}
                   />
                   <Tooltip
                     contentStyle={{
-                      backgroundColor: "hsl(var(--card))",
-                      border: "none",
+                      backgroundColor: "var(--theme-surface-primary)",
+                      border: "1px solid var(--theme-border-primary)",
                       borderRadius: "8px",
                       fontSize: "12px",
+                      color: "var(--theme-fg-primary)",
                     }}
+                    labelStyle={{ color: "var(--theme-fg-secondary)" }}
                     formatter={(value: number) => [formatPrice(value), "Price"]}
                   />
                   <Line
                     type="monotone"
                     dataKey="price"
-                    stroke="hsl(var(--primary))"
+                    stroke="var(--theme-primary-500)"
                     strokeWidth={2}
-                    dot={{ fill: "hsl(var(--primary))", strokeWidth: 0, r: 3 }}
+                    dot={{ fill: "var(--theme-primary-500)", strokeWidth: 0, r: 3 }}
                   />
                 </LineChart>
               </ResponsiveContainer>
