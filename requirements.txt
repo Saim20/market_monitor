@@ -6,3 +6,6 @@ supabase>=2.0.0
 
 # Environment management
 python-dotenv>=1.0.0
+
+# Compression support (required for Brotli-compressed responses from sites like Shwapno)
+brotli>=1.2.0

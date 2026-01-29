@@ -79,6 +79,13 @@ class BaseMarketSpider(scrapy.Spider):
         item_data = response.meta['item_data']
         scraped_at = datetime.now().isoformat()
         
+        # Check for HTTP errors (403, 404, etc.)
+        if response.status != 200:
+            error_msg = f"HTTP {response.status} error"
+            logger.warning(f"{error_msg} for {response.url}")
+            self._log_error(error_msg, item_data, response.url)
+            return
+        
         try:
             # Call subclass implementation to extract product data
             product_data = self.parse_product(response, item_data)
