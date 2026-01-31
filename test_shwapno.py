@@ -49,20 +49,45 @@ def test_shwapno_parsing(url: str):
             print(json.dumps(result, indent=4))
             print("--------------------\n")
             
+            # Calculate MRP (mimics base spider logic)
+            raw_price = result.get('raw_price')
+            original_price = result.get('original_price')
+            mrp = original_price if original_price and original_price > raw_price else raw_price
+            is_on_sale = mrp > raw_price
+            
+            print("\n--- Computed Fields (for DB) ---")
+            print(f"price: ৳{raw_price}")
+            print(f"mrp: ৳{mrp}")
+            print(f"is_on_sale: {is_on_sale}")
+            print("--------------------\n")
+            
             if result['raw_price'] > 0:
-                print("✅ Price extraction successful!")
+                print(f"✅ Price extraction successful: ৳{raw_price}")
             else:
                 print("❌ Price extracted but seems to be 0 or invalid.")
                 
-            if result['volume']:
+            if result.get('volume'):
                 print(f"✅ Volume found: {result['volume']}")
             else:
                 print("⚠️ No volume found.")
+            
+            if result.get('unit'):
+                print(f"✅ Unit: {result['unit']}")
+            
+            if result.get('normalized_price'):
+                print(f"✅ Normalized price: ৳{result['normalized_price']} per {result.get('unit', 'unit')}")
                 
             if result['in_stock']:
                 print("✅ Item marked as IN STOCK")
             else:
                 print("ℹ️ Item marked as OUT OF STOCK")
+            
+            if is_on_sale:
+                print(f"🔥 Product is ON SALE!")
+                discount = mrp - raw_price
+                discount_percent = (discount / mrp) * 100
+                print(f"   MRP: ৳{mrp}, Sale Price: ৳{raw_price}")
+                print(f"   Save: ৳{discount:.2f} ({discount_percent:.1f}% off)")
         else:
             print("❌ Failed to extract any data. parse_product returned None.")
             

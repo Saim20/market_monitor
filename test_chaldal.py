@@ -48,9 +48,21 @@ def test_chaldal_parsing(url: str):
             print(json.dumps(result, indent=4))
             print("--------------------\n")
             
+            # Calculate MRP (mimics base spider logic)
+            raw_price = result.get('raw_price')
+            original_price = result.get('original_price')
+            mrp = original_price if original_price and original_price > raw_price else raw_price
+            is_on_sale = mrp > raw_price
+            
+            print("\n--- Computed Fields (for DB) ---")
+            print(f"price: ৳{raw_price}")
+            print(f"mrp: ৳{mrp}")
+            print(f"is_on_sale: {is_on_sale}")
+            print("--------------------\n")
+            
             # Validation checks
             if result.get('raw_price'):
-                print(f"✅ Price extraction successful!")
+                print(f"✅ Price extraction successful: ৳{raw_price}")
             else:
                 print(f"❌ No price found")
             
@@ -59,16 +71,23 @@ def test_chaldal_parsing(url: str):
             else:
                 print(f"⚠️  No volume extracted")
             
+            if result.get('unit'):
+                print(f"✅ Unit: {result['unit']}")
+            
+            if result.get('normalized_price'):
+                print(f"✅ Normalized price: ৳{result['normalized_price']} per {result.get('unit', 'unit')}")
+            
             if result.get('in_stock'):
                 print(f"✅ Item marked as IN STOCK")
             else:
                 print(f"⚠️  Item marked as OUT OF STOCK")
             
-            if result.get('is_on_sale'):
+            if is_on_sale:
                 print(f"🔥 Product is ON SALE!")
-                if result.get('original_price'):
-                    discount = result['original_price'] - result['raw_price']
-                    print(f"   Original: ৳{result['original_price']}, Now: ৳{result['raw_price']}, Save: ৳{discount}")
+                discount = mrp - raw_price
+                discount_percent = (discount / mrp) * 100
+                print(f"   MRP: ৳{mrp}, Sale Price: ৳{raw_price}")
+                print(f"   Save: ৳{discount:.2f} ({discount_percent:.1f}% off)")
         else:
             print("\n❌ No data extracted - parser returned None")
             

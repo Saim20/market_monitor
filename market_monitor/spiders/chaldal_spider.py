@@ -87,7 +87,9 @@ class ChaldalSpider(BaseMarketSpider):
         # MRP calculation and stock_status ENUM conversion handled by base spider
         result = {
             'raw_price': clean_price,
+            'volume': volume_text or '',
             'normalized_price': clean_unit['price'],
+            'unit': clean_unit['unit'],
             'in_stock': in_stock,
         }
         

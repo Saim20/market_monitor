@@ -1,6 +1,22 @@
 """
 Base spider class for all market monitor spiders.
 Handles Supabase integration for pulling items and pushing results.
+
+SHRINKFLATION DETECTION:
+When content hash mismatch is detected, the logs will show the scraped_item_id and what changed.
+
+Actions required when shrinkflation alert appears:
+1. Go to Supabase dashboard → scraped_items table
+2. Find the row with the logged scraped_item_id
+3. Update these columns with the NEW values:
+   - quantity_amount (e.g., 200 → 180)
+   - quantity_unit (e.g., "gm")
+4. If master_product_id is linked (not NULL):
+   - Recalculate conversion_factor = (quantity_amount / 1000) for gm→kg or ml→L
+   - Example: 180gm item linked to 1kg master → conversion_factor = 0.18
+5. The content_hash is auto-updated by the spider, no manual action needed
+6. Review if the product should remain linked to the same master_product
+   - If it's now a different product variant, unlink it (set master_product_id = NULL)
 """
 
 import scrapy
@@ -142,16 +158,54 @@ class BaseMarketSpider(scrapy.Spider):
             
             # Calculate content hash for shrinkflation detection
             # Uses utility function: MD5 hash of (raw_name + quantity_amount + quantity_unit)
-            raw_name = item_data.get('raw_name', '')
-            quantity_amount = item_data.get('quantity_amount')
-            quantity_unit = item_data.get('quantity_unit')
-            content_hash = generate_content_hash(raw_name, quantity_amount, quantity_unit)
+            # Extract NEW values from current scrape
+            new_raw_name = item_data.get('raw_name', '')
+            new_volume = product_data.get('volume', '')
+            new_unit = product_data.get('unit', '')
+            
+            # Parse new quantity from volume string (e.g., "500 gm" -> 500, "gm")
+            import re
+            new_quantity_amount = None
+            new_quantity_unit = None
+            if new_volume:
+                vol_match = re.search(r'(\d+(?:\.\d+)?)\s*([a-zA-Z]+)', new_volume)
+                if vol_match:
+                    new_quantity_amount = float(vol_match.group(1))
+                    new_quantity_unit = vol_match.group(2).lower()
+            
+            # Calculate hash with NEW scraped data
+            content_hash = generate_content_hash(new_raw_name, new_quantity_amount, new_quantity_unit)
             
             # Check for shrinkflation (content hash mismatch)
             stored_hash = item_data.get('content_hash')
+            old_quantity_amount = item_data.get('quantity_amount')
+            old_quantity_unit = item_data.get('quantity_unit')
+            
             if stored_hash and stored_hash != content_hash:
-                logger.warning(f"Shrinkflation alert! Content hash changed for {response.url}")
-                logger.warning(f"  Old hash: {stored_hash}, New hash: {content_hash}")
+                # Build detailed message for both console and database
+                alert_msg = f"🚨 SHRINKFLATION ALERT! Content changed for: {response.url}\n"
+                alert_msg += f"   Scraped Item ID: {item_data['id']}\n"
+                alert_msg += f"   Product Name: {new_raw_name}\n"
+                
+                # Show what changed
+                if old_quantity_amount != new_quantity_amount or old_quantity_unit != new_quantity_unit:
+                    alert_msg += f"   Volume changed: {old_quantity_amount} {old_quantity_unit} → {new_quantity_amount} {new_quantity_unit}\n"
+                    alert_msg += f"   ⚠️  ACTION REQUIRED: Update scraped_items.quantity_amount and quantity_unit\n"
+                    alert_msg += f"   ⚠️  If linked to master_product, recalculate conversion_factor\n"
+                
+                alert_msg += f"   Content hash: {stored_hash} → {content_hash}"
+                
+                # Log to console
+                logger.warning(alert_msg)
+                
+                # Store in scrape_logs table for tracking
+                self.db.log_error(
+                    error=alert_msg,
+                    source_id=self.source['id'],
+                    item_id=item_data['id'],
+                    url=response.url
+                )
+                
                 # Update the content hash in scraped_items
                 self.db.update_scraped_item_content_hash(item_data['id'], content_hash)
             elif not stored_hash:
@@ -173,11 +227,6 @@ class BaseMarketSpider(scrapy.Spider):
             result = self.db.insert_price_history(price_entry)
             
             if result:
-                self.db.log_success(
-                    source_id=self.source['id'],
-                    item_id=item_data['id'],
-                    url=response.url
-                )
                 self.results.append(result)
                 is_on_sale = mrp > raw_price
                 sale_info = f" (MRP: ৳{mrp})" if is_on_sale else ""

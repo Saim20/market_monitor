@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { useSearchParams } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import type { Source, MasterProduct } from "@/lib";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
@@ -62,6 +63,9 @@ type MasterProductWithRelations = MasterProduct & {
 };
 
 export default function ScrapedItemsPage() {
+  const searchParams = useSearchParams();
+  const highlightId = searchParams.get("id");
+  
   const [items, setItems] = useState<ScrapedItemWithRelations[]>([]);
   const [filteredItems, setFilteredItems] = useState<ScrapedItemWithRelations[]>([]);
   const [sources, setSources] = useState<Source[]>([]);
@@ -83,12 +87,15 @@ export default function ScrapedItemsPage() {
     quantity_unit: "",
     source_id: "",
     is_active: true,
+    master_product_id: "none",
+    conversion_factor: "1",
   });
   const [linkFormData, setLinkFormData] = useState({
     master_product_id: "",
     conversion_factor: "1",
   });
   const [saving, setSaving] = useState(false);
+  const [masterProductSearch, setMasterProductSearch] = useState("");
 
   useEffect(() => {
     fetchData();
@@ -97,34 +104,45 @@ export default function ScrapedItemsPage() {
   useEffect(() => {
     let filtered = items;
 
-    if (search) {
-      filtered = filtered.filter(
-        (item) =>
-          item.url.toLowerCase().includes(search.toLowerCase()) ||
-          item.raw_name?.toLowerCase().includes(search.toLowerCase()) ||
-          item.barcode?.toLowerCase().includes(search.toLowerCase()) ||
-          item.master_products?.name?.toLowerCase().includes(search.toLowerCase())
-      );
-    }
+    // If coming from logs with an ID, filter to show only that item
+    if (highlightId) {
+      filtered = filtered.filter((item) => item.id === highlightId);
+      // Auto-expand search to show the item even if other filters are set
+      if (filtered.length > 0) {
+        setSearch("");
+        setFilterSource(filtered[0].source_id);
+      }
+    } else {
+      // Normal filtering
+      if (search) {
+        filtered = filtered.filter(
+          (item) =>
+            item.url.toLowerCase().includes(search.toLowerCase()) ||
+            item.raw_name?.toLowerCase().includes(search.toLowerCase()) ||
+            item.barcode?.toLowerCase().includes(search.toLowerCase()) ||
+            item.master_products?.name?.toLowerCase().includes(search.toLowerCase())
+        );
+      }
 
-    if (filterSource) {
-      filtered = filtered.filter((item) => item.source_id === filterSource);
-    }
+      if (filterSource) {
+        filtered = filtered.filter((item) => item.source_id === filterSource);
+      }
 
-    if (filterLinked === "linked") {
-      filtered = filtered.filter((item) => item.master_product_id !== null);
-    } else if (filterLinked === "unlinked") {
-      filtered = filtered.filter((item) => item.master_product_id === null);
-    }
+      if (filterLinked === "linked") {
+        filtered = filtered.filter((item) => item.master_product_id !== null);
+      } else if (filterLinked === "unlinked") {
+        filtered = filtered.filter((item) => item.master_product_id === null);
+      }
 
-    if (filterActive !== "all") {
-      filtered = filtered.filter(
-        (item) => item.is_active === (filterActive === "active")
-      );
+      if (filterActive !== "all") {
+        filtered = filtered.filter(
+          (item) => item.is_active === (filterActive === "active")
+        );
+      }
     }
 
     setFilteredItems(filtered);
-  }, [items, search, filterSource, filterLinked, filterActive]);
+  }, [items, search, filterSource, filterLinked, filterActive, highlightId]);
 
   async function fetchData() {
     setLoading(true);
@@ -161,7 +179,10 @@ export default function ScrapedItemsPage() {
       quantity_unit: "",
       source_id: sources[0]?.id || "",
       is_active: true,
+      master_product_id: "none",
+      conversion_factor: "1",
     });
+    setMasterProductSearch("");
     setIsModalOpen(true);
   }
 
@@ -175,14 +196,17 @@ export default function ScrapedItemsPage() {
       quantity_unit: item.quantity_unit || "",
       source_id: item.source_id,
       is_active: item.is_active,
+      master_product_id: item.master_product_id || "none",
+      conversion_factor: item.conversion_factor?.toString() || "1",
     });
+    setMasterProductSearch("");
     setIsModalOpen(true);
   }
 
   function openLinkModal(item: ScrapedItemWithRelations) {
     setLinkingItem(item);
     setLinkFormData({
-      master_product_id: item.master_product_id || "",
+      master_product_id: item.master_product_id || "none",
       conversion_factor: item.conversion_factor?.toString() || "1",
     });
     setIsLinkModalOpen(true);
@@ -200,6 +224,12 @@ export default function ScrapedItemsPage() {
       quantity_unit: formData.quantity_unit || null,
       source_id: formData.source_id,
       is_active: formData.is_active,
+      master_product_id: formData.master_product_id && formData.master_product_id !== "none" 
+        ? formData.master_product_id 
+        : null,
+      conversion_factor: formData.master_product_id && formData.master_product_id !== "none"
+        ? parseFloat(formData.conversion_factor) || 1
+        : null,
     };
 
     if (editingItem) {
@@ -219,8 +249,10 @@ export default function ScrapedItemsPage() {
     setSaving(true);
 
     const data = {
-      master_product_id: linkFormData.master_product_id || null,
-      conversion_factor: linkFormData.master_product_id
+      master_product_id: linkFormData.master_product_id && linkFormData.master_product_id !== "none" 
+        ? linkFormData.master_product_id 
+        : null,
+      conversion_factor: linkFormData.master_product_id && linkFormData.master_product_id !== "none"
         ? parseFloat(linkFormData.conversion_factor) || 1
         : null,
     };
@@ -257,6 +289,13 @@ export default function ScrapedItemsPage() {
     value: mp.id,
     label: `${mp.brands.name} - ${mp.name} (${mp.subcategories.categories.name} → ${mp.subcategories.name})`,
   }));
+
+  // Filter master products based on search
+  const filteredMasterProductOptions = masterProductSearch
+    ? masterProductOptions.filter((opt) =>
+        opt.label.toLowerCase().includes(masterProductSearch.toLowerCase())
+      )
+    : masterProductOptions;
 
   const stats = {
     total: items.length,
@@ -373,8 +412,14 @@ export default function ScrapedItemsPage() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {filteredItems.map((item) => (
-                    <TableRow key={item.id}>
+                  {filteredItems.map((item) => {
+                    const isHighlighted = highlightId === item.id;
+                    
+                    return (
+                      <TableRow 
+                        key={item.id}
+                        className={isHighlighted ? "bg-orange-500/10 border-l-4 border-orange-500 animate-pulse" : ""}
+                      >
                       <TableCell>
                         <Switch
                           checked={item.is_active}
@@ -481,7 +526,8 @@ export default function ScrapedItemsPage() {
                         </div>
                       </TableCell>
                     </TableRow>
-                  ))}
+                    );
+                  })}
                 </TableBody>
               </Table>
             </div>
@@ -491,7 +537,7 @@ export default function ScrapedItemsPage() {
 
       {/* Create/Edit Modal */}
       <Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>
-        <DialogContent>
+        <DialogContent className="max-h-[90vh] overflow-y-auto max-w-[calc(100vw-2rem)] sm:max-w-2xl p-4 sm:p-6">
           <DialogHeader>
             <DialogTitle>{editingItem ? "Edit Scraped Item" : "Add Scraped Item"}</DialogTitle>
           </DialogHeader>
@@ -533,7 +579,7 @@ export default function ScrapedItemsPage() {
                 placeholder="Product name as shown on site"
               />
             </div>
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label htmlFor="quantity_amount">Quantity</Label>
                 <Input
@@ -564,6 +610,65 @@ export default function ScrapedItemsPage() {
                 placeholder="1234567890123"
               />
             </div>
+
+            {/* Master Product Linking Section */}
+            <div className="space-y-3 p-4 rounded-lg border border-border bg-muted/20">
+              <div className="flex items-center gap-2 text-sm font-medium">
+                <Link2 className="h-4 w-4" />
+                Master Product Link (Optional)
+              </div>
+              <div className="space-y-2 min-w-0">
+                <Label htmlFor="master_product_search">Search Master Products</Label>
+                <div className="w-full min-w-0">
+                  <SearchInput
+                    placeholder="Search by brand, name, or category..."
+                    onSearch={setMasterProductSearch}
+                  />
+                </div>
+              </div>
+              <div className="space-y-2 min-w-0">
+                <Label htmlFor="master_product_id">Master Product</Label>
+                <Select
+                  value={formData.master_product_id}
+                  onValueChange={(val) => setFormData({ ...formData, master_product_id: val })}
+                >
+                  <SelectTrigger className="w-full">
+                    <SelectValue placeholder="Select master product (optional)" />
+                  </SelectTrigger>
+                  <SelectContent className="max-w-[calc(100vw-4rem)]">
+                    <SelectItem value="none">-- No Link --</SelectItem>
+                    {filteredMasterProductOptions.length > 0 ? (
+                      filteredMasterProductOptions.map((opt) => (
+                        <SelectItem key={opt.value} value={opt.value} className="max-w-full">
+                          <span className="truncate block">{opt.label}</span>
+                        </SelectItem>
+                      ))
+                    ) : (
+                      <div className="p-2 text-sm text-muted-foreground">
+                        No master products found
+                      </div>
+                    )}
+                  </SelectContent>
+                </Select>
+              </div>
+              {formData.master_product_id && formData.master_product_id !== "none" && (
+                <div className="space-y-2">
+                  <Label htmlFor="conversion_factor">Conversion Factor</Label>
+                  <Input
+                    id="conversion_factor"
+                    type="number"
+                    step="0.000001"
+                    value={formData.conversion_factor}
+                    onChange={(e) => setFormData({ ...formData, conversion_factor: e.target.value })}
+                    placeholder="1.0"
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    E.g., if this is 500gm and master is 1kg, use 0.5
+                  </p>
+                </div>
+              )}
+            </div>
+
             <div className="flex items-center gap-3 p-3 rounded-lg bg-muted/30">
               <Switch
                 checked={formData.is_active}
@@ -578,11 +683,11 @@ export default function ScrapedItemsPage() {
                 </p>
               </div>
             </div>
-            <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => setIsModalOpen(false)}>
+            <DialogFooter className="flex-col sm:flex-row gap-2">
+              <Button type="button" variant="outline" onClick={() => setIsModalOpen(false)} className="w-full sm:w-auto">
                 Cancel
               </Button>
-              <Button type="submit" disabled={saving}>
+              <Button type="submit" disabled={saving} className="w-full sm:w-auto">
                 {saving ? "Saving..." : editingItem ? "Update" : "Create"}
               </Button>
             </DialogFooter>
@@ -592,7 +697,7 @@ export default function ScrapedItemsPage() {
 
       {/* Link to Master Product Modal */}
       <Dialog open={isLinkModalOpen} onOpenChange={setIsLinkModalOpen}>
-        <DialogContent>
+        <DialogContent className="max-h-[90vh] overflow-y-auto max-w-[calc(100vw-2rem)] sm:max-w-2xl p-4 sm:p-6">
           <DialogHeader>
             <DialogTitle>Link to Master Product</DialogTitle>
           </DialogHeader>
@@ -608,26 +713,41 @@ export default function ScrapedItemsPage() {
                 )}
               </div>
             )}
-            <div className="space-y-2">
+            <div className="space-y-2 min-w-0">
+              <Label htmlFor="link_master_product_search">Search Master Products</Label>
+              <div className="w-full min-w-0">
+                <SearchInput
+                  placeholder="Search by brand, name, or category..."
+                  onSearch={setMasterProductSearch}
+                />
+              </div>
+            </div>
+            <div className="space-y-2 min-w-0">
               <Label htmlFor="master_product_id">Master Product</Label>
               <Select
-                value={linkFormData.master_product_id}
+                value={linkFormData.master_product_id || "none"}
                 onValueChange={(val) => setLinkFormData({ ...linkFormData, master_product_id: val })}
               >
-                <SelectTrigger>
+                <SelectTrigger className="w-full">
                   <SelectValue placeholder="Select master product (or leave empty to unlink)" />
                 </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="">-- No Link (Unlink) --</SelectItem>
-                  {masterProductOptions.map((opt) => (
-                    <SelectItem key={opt.value} value={opt.value}>
-                      {opt.label}
-                    </SelectItem>
-                  ))}
+                <SelectContent className="max-w-[calc(100vw-4rem)]">
+                  <SelectItem value="none">-- No Link (Unlink) --</SelectItem>
+                  {filteredMasterProductOptions.length > 0 ? (
+                    filteredMasterProductOptions.map((opt) => (
+                      <SelectItem key={opt.value} value={opt.value} className="max-w-full">
+                        <span className="truncate block">{opt.label}</span>
+                      </SelectItem>
+                    ))
+                  ) : (
+                    <div className="p-2 text-sm text-muted-foreground">
+                      No master products found
+                    </div>
+                  )}
                 </SelectContent>
               </Select>
             </div>
-            {linkFormData.master_product_id && (
+            {linkFormData.master_product_id && linkFormData.master_product_id !== "none" && (
               <div className="space-y-2">
                 <Label htmlFor="conversion_factor">Conversion Factor</Label>
                 <Input
@@ -644,11 +764,11 @@ export default function ScrapedItemsPage() {
                 </p>
               </div>
             )}
-            <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => setIsLinkModalOpen(false)}>
+            <DialogFooter className="flex-col sm:flex-row gap-2">
+              <Button type="button" variant="outline" onClick={() => setIsLinkModalOpen(false)} className="w-full sm:w-auto">
                 Cancel
               </Button>
-              <Button type="submit" disabled={saving}>
+              <Button type="submit" disabled={saving} className="w-full sm:w-auto">
                 {saving ? "Saving..." : linkFormData.master_product_id ? "Link" : "Unlink"}
               </Button>
             </DialogFooter>

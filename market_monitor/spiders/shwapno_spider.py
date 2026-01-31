@@ -111,19 +111,9 @@ class ShwapnoSpider(BaseMarketSpider):
         else:
             clean_unit_text = ""
         
-        # First, try to extract volume from URL slug (most reliable for packaged products)
-        # URLs are like: https://www.shwapno.com/aci-pure-salt-1kg or /ispahani-mirzapore-bestleaf-400gm-poly-bag
-        url_path = response.url.split('/')[-1]  # Get last part of URL
-        url_vol_match = re.search(r'[-_](\d+(?:\.\d+)?)(kg|gm|g|l|ml|ltr|liter)(?:[-_]|$)', url_path, re.IGNORECASE)
-        if url_vol_match:
-            quantity = url_vol_match.group(1)
-            unit_name = url_vol_match.group(2)
-            combined_volume_text = f"{quantity} {unit_name}"
-            volume = combined_volume_text
-            logger.info(f"Extracted volume from URL: {volume}")
-        
-        # Try to extract unit from productUomOptions in JSON data
+        # PRIORITY 1: Extract unit from productUomOptions in JSON data (MOST ACCURATE)
         # Look for "productUomOptions":[{"name":"1kg","isPreSelected":true...
+        # This reflects the actual product variant selected on the page
         uom_unit_text = None
         for script in script_contents:
             if 'productUomOptions' in script and 'isPreSelected' in script:
@@ -141,8 +131,10 @@ class ShwapnoSpider(BaseMarketSpider):
             if uom_vol_match:
                 combined_volume_text = f"{uom_vol_match.group(1)} {uom_vol_match.group(2)}"
                 volume = combined_volume_text
+                logger.info(f"Extracted volume from UOM: {volume}")
+                logger.info(f"Extracted volume from UOM: {volume}")
         
-        # If no UOM found, try to extract "per XYZ" format from the visible page content
+        # PRIORITY 2: Extract "per XYZ" format from visible page content
         # Look for patterns like "per 1kg", "per kg", "per 500g", etc.
         if not volume:
             per_unit_match = None
@@ -168,23 +160,28 @@ class ShwapnoSpider(BaseMarketSpider):
                     unit_name = per_unit_match.group(2)
                     combined_volume_text = f"{quantity} {unit_name}"
                     volume = combined_volume_text
+                    logger.info(f"Extracted volume from 'per' text: {volume}")
                 else:  # Only has unit (implies "per 1 unit")
                     unit_name = per_unit_match.group(1)
                     combined_volume_text = f"1 {unit_name}"
                     volume = combined_volume_text
+                    logger.info(f"Extracted volume from 'per' text: {volume}")
         
-        # If still no volume, check product name for numbers + unit (e.g. "5 kg")
+        # PRIORITY 3: Check product name for numbers + unit (e.g. "5 kg")
         if not volume and product_name:
             name_vol_match = re.search(r'(\d+(?:\.\d+)?)\s*(kg|gm|g|l|ml|ltr|liter|pcs|piece)', product_name, re.IGNORECASE)
             if name_vol_match:
                 combined_volume_text = f"{name_vol_match.group(1)} {name_vol_match.group(2)}"
                 volume = combined_volume_text
+                logger.info(f"Extracted volume from product name: {volume}")
             elif clean_unit_text:
                 volume = f"1 {clean_unit_text}"  # Default to 1 unit if not specified in name
                 combined_volume_text = volume
+                logger.info(f"Defaulting to 1 {clean_unit_text}")
         elif not volume and clean_unit_text:
             volume = f"1 {clean_unit_text}"
             combined_volume_text = volume
+            logger.info(f"Defaulting to 1 {clean_unit_text}")
         
         # Normalize
         clean_unit = self._extract_unit_price(raw_price, combined_volume_text)
@@ -194,7 +191,9 @@ class ShwapnoSpider(BaseMarketSpider):
         # MRP calculation and stock_status ENUM conversion handled by base spider
         result = {
             'raw_price': raw_price,
+            'volume': volume or combined_volume_text or '',
             'normalized_price': clean_unit['price'],
+            'unit': clean_unit['unit'],
             'in_stock': in_stock,
         }
         
