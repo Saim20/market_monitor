@@ -8,6 +8,7 @@ import logging
 from datetime import datetime
 from typing import Optional
 from ..db import SupabaseClient
+from ..utils.normalization import generate_content_hash
 
 logger = logging.getLogger(__name__)
 
@@ -53,10 +54,11 @@ class BaseMarketSpider(scrapy.Spider):
         logger.info(f"Starting scrape for source: {self.source['name']}")
         
         # Fetch items to scrape from database
-        self.items_to_scrape = self.db.get_items_by_source(self.source['id'])
+        # NEW SCHEMA: Use get_scraped_items_by_source instead of get_items_by_source
+        self.items_to_scrape = self.db.get_scraped_items_by_source(self.source['id'])
         
         if not self.items_to_scrape:
-            logger.warning(f"No active items found for source: {self.source['name']}")
+            logger.warning(f"No active scraped items found for source: {self.source['name']}")
             return
         
         logger.info(f"Found {len(self.items_to_scrape)} items to scrape")
@@ -75,6 +77,11 @@ class BaseMarketSpider(scrapy.Spider):
         """
         Main parse method. Extracts product data and stores in database.
         Subclasses should override parse_product instead of this method.
+        
+        Data Quality Policy:
+        - Rejects incomplete parse_product() returns (None values)
+        - No data is better than corrupt data
+        - All required fields must be present
         """
         item_data = response.meta['item_data']
         scraped_at = datetime.now().isoformat()
@@ -90,42 +97,96 @@ class BaseMarketSpider(scrapy.Spider):
             # Call subclass implementation to extract product data
             product_data = self.parse_product(response, item_data)
             
-            if product_data:
-                # Prepare daily entry for database
-                daily_entry = {
-                    'item_id': item_data['id'],
-                    'raw_price': product_data.get('raw_price'),
-                    'volume': product_data.get('volume'),
-                    'normalized_price': product_data.get('normalized_price'),
-                    'unit': product_data.get('unit'),
-                    'in_stock': product_data.get('in_stock', True),
-                    'stock_status': product_data.get('stock_status', 'Unknown'),
-                    'scraped_at': scraped_at,
-                    'is_on_sale': product_data.get('is_on_sale', False),
-                }
-                
-                # Add original_price only if product is on sale
-                if product_data.get('original_price') is not None:
-                    daily_entry['original_price'] = product_data.get('original_price')
-                
-                # Insert into database
-                result = self.db.insert_daily_entry(daily_entry)
-                
-                if result:
-                    self.db.log_success(
-                        source_id=self.source['id'],
-                        item_id=item_data['id'],
-                        url=response.url
-                    )
-                    self.results.append(result)
-                    logger.info(f"Successfully scraped: {response.url}")
-                    
-                    # Also yield the data for Scrapy's output
-                    yield self._build_output(item_data, product_data, scraped_at)
-                else:
-                    raise Exception("Failed to insert daily entry")
+            if not product_data:
+                raise Exception("No product data extracted from parse_product()")
+            
+            # DATA QUALITY VALIDATION: Check required fields
+            # Schema optimized: volume/unit removed from price_history (static on scraped_item)
+            required_fields = ['raw_price', 'normalized_price', 'in_stock']
+            missing_fields = [field for field in required_fields if product_data.get(field) is None]
+            
+            if missing_fields:
+                raise Exception(f"Incomplete product data - missing required fields: {', '.join(missing_fields)}")
+            
+            # Validate price values are positive
+            raw_price = product_data.get('raw_price')
+            if raw_price <= 0:
+                raise Exception(f"Invalid raw_price: {raw_price}")
+            
+            normalized_price = product_data.get('normalized_price')
+            if normalized_price <= 0:
+                raise Exception(f"Invalid normalized_price: {normalized_price}")
+            
+            # Calculate MRP (always filled per schema)
+            # If on sale, original_price > raw_price. Otherwise, mrp = price.
+            original_price = product_data.get('original_price')
+            if original_price and original_price > raw_price:
+                mrp = original_price
             else:
-                raise Exception("No product data extracted")
+                mrp = raw_price
+            
+            # Convert in_stock boolean to stock_status ENUM
+            # Valid values: 'in_stock', 'out_of_stock', 'limited', 'unknown'
+            in_stock = product_data.get('in_stock')
+            if in_stock is True:
+                stock_status = 'in_stock'
+            elif in_stock is False:
+                stock_status = 'out_of_stock'
+            else:
+                stock_status = 'unknown'
+            
+            # Check for limited availability indicator
+            stock_text = product_data.get('stock_status', '').lower()
+            if 'limited' in stock_text:
+                stock_status = 'limited'
+            
+            # Calculate content hash for shrinkflation detection
+            # Uses utility function: MD5 hash of (raw_name + quantity_amount + quantity_unit)
+            raw_name = item_data.get('raw_name', '')
+            quantity_amount = item_data.get('quantity_amount')
+            quantity_unit = item_data.get('quantity_unit')
+            content_hash = generate_content_hash(raw_name, quantity_amount, quantity_unit)
+            
+            # Check for shrinkflation (content hash mismatch)
+            stored_hash = item_data.get('content_hash')
+            if stored_hash and stored_hash != content_hash:
+                logger.warning(f"Shrinkflation alert! Content hash changed for {response.url}")
+                logger.warning(f"  Old hash: {stored_hash}, New hash: {content_hash}")
+                # Update the content hash in scraped_items
+                self.db.update_scraped_item_content_hash(item_data['id'], content_hash)
+            elif not stored_hash:
+                # First time scraping - set initial content hash
+                self.db.update_scraped_item_content_hash(item_data['id'], content_hash)
+            
+            # Prepare price history entry for database
+            # NEW SCHEMA: Optimized - no volume/unit columns (static on scraped_item)
+            price_entry = {
+                'scraped_item_id': item_data['id'],
+                'price': raw_price,
+                'mrp': mrp,  # Always filled per schema
+                'normalized_price': normalized_price,
+                'stock_status': stock_status,  # ENUM type
+                'scraped_at': scraped_at,
+            }
+            
+            # Insert into database (NEW SCHEMA: insert_price_history)
+            result = self.db.insert_price_history(price_entry)
+            
+            if result:
+                self.db.log_success(
+                    source_id=self.source['id'],
+                    item_id=item_data['id'],
+                    url=response.url
+                )
+                self.results.append(result)
+                is_on_sale = mrp > raw_price
+                sale_info = f" (MRP: ৳{mrp})" if is_on_sale else ""
+                logger.info(f"Successfully scraped: {response.url} - Price: ৳{raw_price}{sale_info} (৳{normalized_price}/unit)")
+                
+                # Also yield the data for Scrapy's output
+                yield self._build_output(item_data, product_data, scraped_at)
+            else:
+                raise Exception("Failed to insert price history entry")
                 
         except Exception as e:
             self._log_error(str(e), item_data, response.url)
@@ -136,18 +197,29 @@ class BaseMarketSpider(scrapy.Spider):
         
         Subclasses MUST implement this method.
         
+        IMPORTANT: Return None or incomplete data only when extraction truly fails.
+        Site-specific parsing is ALWAYS preferred over regex fallback.
+        
         Args:
             response: Scrapy response object
-            item_data: Item metadata from database
+            item_data: Scraped item metadata from database (includes master_product if linked)
             
         Returns:
             Dictionary containing:
-                - raw_price: float
-                - volume: str (e.g., "5 kg")
-                - normalized_price: float
-                - unit: str (kg, L, pcs, unit)
+                REQUIRED:
+                - raw_price: float (shelf price in BDT)
+                - normalized_price: float (price per base unit)
                 - in_stock: bool
-                - stock_status: str
+                
+                OPTIONAL:
+                - original_price: float (MRP if on sale, omit if not on sale)
+                - stock_status: str (e.g., "Limited") - for detecting limited availability
+                - barcode: str (EAN/GTIN from page for auto-matching)
+                
+            Return None if extraction fails completely (better than corrupt data)
+            
+        Note: volume/unit are static properties of scraped_item, not returned here.
+              MRP calculation and stock_status ENUM conversion handled by base spider.
         """
         raise NotImplementedError("Subclasses must implement parse_product")
     
@@ -174,31 +246,43 @@ class BaseMarketSpider(scrapy.Spider):
     
     def _build_output(self, item_data: dict, product_data: dict, scraped_at: str) -> dict:
         """Build the output dictionary for Scrapy."""
-        # Extract nested data safely
-        brand = item_data.get('brand', {})
-        subcategory = item_data.get('subcategory', {})
+        # Extract nested data safely (NEW SCHEMA: master_product instead of item fields)
+        master_product = item_data.get('master_product', {}) or {}
+        brand = master_product.get('brand', {}) if master_product else {}
+        subcategory = master_product.get('subcategory', {}) if master_product else {}
         category = subcategory.get('category', {}) if subcategory else {}
         
+        # Calculate MRP for output
+        raw_price = product_data.get('raw_price')
+        original_price = product_data.get('original_price')
+        mrp = original_price if original_price and original_price > raw_price else raw_price
+        
         return {
-            # Item metadata from database
-            'item_id': item_data['id'],
+            # Scraped item metadata
+            'scraped_item_id': item_data['id'],
+            'url': item_data['url'],
+            'raw_name': item_data.get('raw_name'),
+            
+            # Master product metadata (if linked)
+            'master_product_id': master_product.get('id') if master_product else None,
+            'master_product_name': master_product.get('name') if master_product else None,
             'brand': brand.get('name') if brand else 'Unbranded',
             'category': category.get('name') if category else None,
             'subcategory': subcategory.get('name') if subcategory else None,
-            'variety': item_data.get('variety'),
+            'variety': master_product.get('variety') if master_product else None,
+            'processing': master_product.get('processing') if master_product else None,
+            'origin': master_product.get('origin') if master_product else None,
             
             # Scraped pricing data
-            'raw_price': product_data.get('raw_price'),
-            'volume': product_data.get('volume'),
+            'price': raw_price,
+            'mrp': mrp,
             'normalized_price': product_data.get('normalized_price'),
-            'unit': product_data.get('unit'),
+            'is_on_sale': mrp > raw_price,
             
             # Scraped availability data
             'in_stock': product_data.get('in_stock'),
-            'stock_status': product_data.get('stock_status'),
             
             # Metadata
-            'url': item_data['url'],
             'source': self.source_name,
             'timestamp': scraped_at
         }

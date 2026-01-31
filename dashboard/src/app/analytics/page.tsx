@@ -24,16 +24,24 @@ import {
   ResponsiveContainer,
 } from "recharts";
 
-type ItemOption = {
+type MasterProductOption = {
   id: string;
   label: string;
-  subcategory_id: string;
+  subcategory_name: string;
   category_name: string;
+};
+
+type ScrapedItemOption = {
+  id: string;
+  label: string;
+  master_product_id: string | null;
+  source_name: string;
 };
 
 type PriceEntry = {
   date: string;
   price: number;
+  mrp: number;
 };
 
 type CategoryInflation = {
@@ -46,7 +54,8 @@ type CategoryInflation = {
 
 export default function AnalyticsPage() {
   const [loading, setLoading] = useState(true);
-  const [items, setItems] = useState<ItemOption[]>([]);
+  const [masterProducts, setMasterProducts] = useState<MasterProductOption[]>([]);
+  const [scrapedItems, setScrapedItems] = useState<ScrapedItemOption[]>([]);
   const [selectedItem, setSelectedItem] = useState<string>("");
   const [priceHistory, setPriceHistory] = useState<PriceEntry[]>([]);
   const [priceLoading, setPriceLoading] = useState(false);
@@ -72,25 +81,45 @@ export default function AnalyticsPage() {
   async function fetchInitialData() {
     setLoading(true);
 
-    const { data: itemsData } = await supabase
-      .from("items")
+    // Fetch master products for dropdown
+    const { data: masterProductsData } = await supabase
+      .from("master_products")
       .select(`
         id,
-        variety,
+        name,
         brands(name),
-        subcategories(id, name, categories(name))
+        subcategories(name, categories(name))
+      `)
+      .order("name");
+
+    // Fetch scraped items for dropdown
+    const { data: scrapedItemsData } = await supabase
+      .from("scraped_items")
+      .select(`
+        id,
+        raw_name,
+        master_product_id,
+        sources(name)
       `)
       .eq("is_active", true)
-      .order("created_at");
+      .order("raw_name");
 
-    const formattedItems: ItemOption[] = (itemsData || []).map((item: any) => ({
-      id: item.id,
-      label: `${item.brands.name}${item.variety ? ` (${item.variety})` : ""} - ${item.subcategories.name}`,
-      subcategory_id: item.subcategories.id,
-      category_name: item.subcategories.categories.name,
+    const formattedMasterProducts: MasterProductOption[] = (masterProductsData || []).map((mp: any) => ({
+      id: mp.id,
+      label: `${mp.brands.name} - ${mp.name}`,
+      subcategory_name: mp.subcategories.name,
+      category_name: mp.subcategories.categories.name,
     }));
 
-    setItems(formattedItems);
+    const formattedScrapedItems: ScrapedItemOption[] = (scrapedItemsData || []).map((item: any) => ({
+      id: item.id,
+      label: `${item.raw_name || "Unnamed"} (${item.sources.name})`,
+      master_product_id: item.master_product_id,
+      source_name: item.sources.name,
+    }));
+
+    setMasterProducts(formattedMasterProducts);
+    setScrapedItems(formattedScrapedItems);
     await calculateInflation();
     setLoading(false);
   }
@@ -100,41 +129,50 @@ export default function AnalyticsPage() {
     const thirtyDaysAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
     const sixtyDaysAgo = new Date(now.getTime() - 60 * 24 * 60 * 60 * 1000);
 
+    // Get recent prices with category info via scraped_items and master_products
     const { data: recentPrices } = await supabase
-      .from("daily_entries")
+      .from("price_history")
       .select(`
-        normalized_price,
-        items(subcategories(categories(id, name)))
+        mrp,
+        scraped_items(
+          master_products(
+            subcategories(categories(id, name))
+          )
+        )
       `)
       .gte("scraped_at", thirtyDaysAgo.toISOString())
-      .not("normalized_price", "is", null);
+      .not("mrp", "is", null);
 
     const { data: oldPrices } = await supabase
-      .from("daily_entries")
+      .from("price_history")
       .select(`
-        normalized_price,
-        items(subcategories(categories(id, name)))
+        mrp,
+        scraped_items(
+          master_products(
+            subcategories(categories(id, name))
+          )
+        )
       `)
       .gte("scraped_at", sixtyDaysAgo.toISOString())
       .lt("scraped_at", thirtyDaysAgo.toISOString())
-      .not("normalized_price", "is", null);
+      .not("mrp", "is", null);
 
     const recentByCategory: Record<string, number[]> = {};
     const oldByCategory: Record<string, number[]> = {};
 
     (recentPrices || []).forEach((entry: any) => {
-      const catName = entry.items?.subcategories?.categories?.name;
-      if (catName && entry.normalized_price) {
+      const catName = entry.scraped_items?.master_products?.subcategories?.categories?.name;
+      if (catName && entry.mrp) {
         if (!recentByCategory[catName]) recentByCategory[catName] = [];
-        recentByCategory[catName].push(entry.normalized_price);
+        recentByCategory[catName].push(entry.mrp);
       }
     });
 
     (oldPrices || []).forEach((entry: any) => {
-      const catName = entry.items?.subcategories?.categories?.name;
-      if (catName && entry.normalized_price) {
+      const catName = entry.scraped_items?.master_products?.subcategories?.categories?.name;
+      if (catName && entry.mrp) {
         if (!oldByCategory[catName]) oldByCategory[catName] = [];
-        oldByCategory[catName].push(entry.normalized_price);
+        oldByCategory[catName].push(entry.mrp);
       }
     });
 
@@ -195,10 +233,9 @@ export default function AnalyticsPage() {
     setPriceLoading(true);
 
     let query = supabase
-      .from("daily_entries")
-      .select("normalized_price, scraped_at")
-      .eq("item_id", itemId)
-      .not("normalized_price", "is", null)
+      .from("price_history")
+      .select("price, mrp, scraped_at")
+      .eq("scraped_item_id", itemId)
       .order("scraped_at", { ascending: true });
 
     if (timeRange !== "all") {
@@ -212,14 +249,15 @@ export default function AnalyticsPage() {
 
     const history: PriceEntry[] = (data || []).map((entry) => ({
       date: formatDate(entry.scraped_at),
-      price: entry.normalized_price || 0,
+      price: entry.price || 0,
+      mrp: entry.mrp || 0,
     }));
 
     setPriceHistory(history);
     setPriceLoading(false);
   }
 
-  const itemOptions = items.map((item) => ({
+  const itemOptions = scrapedItems.map((item) => ({
     value: item.id,
     label: item.label,
   }));
@@ -240,7 +278,7 @@ export default function AnalyticsPage() {
       <div className="space-y-2">
         <h1 className="text-2xl font-semibold text-foreground">Analytics</h1>
         <p className="text-sm text-muted-foreground">
-          Price trends and inflation analysis
+          Price trends and inflation analysis based on MRP data
         </p>
       </div>
 
@@ -248,7 +286,7 @@ export default function AnalyticsPage() {
       {overallInflation && (
         <Card>
           <CardHeader>
-            <CardTitle>Overall Price Change</CardTitle>
+            <CardTitle>Overall Price Change (MRP-based)</CardTitle>
           </CardHeader>
           <CardContent>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
@@ -294,7 +332,7 @@ export default function AnalyticsPage() {
             <EmptyState
               icon={BarChart3}
               title="Not enough data"
-              description="Need price data from at least 30 days to calculate inflation."
+              description="Need price data from linked master products over at least 30 days to calculate inflation."
               className="py-12"
             />
           ) : (
@@ -340,7 +378,7 @@ export default function AnalyticsPage() {
           <div className="flex flex-col sm:flex-row gap-2 mt-3">
             <Select value={selectedItem} onValueChange={setSelectedItem}>
               <SelectTrigger className="flex-1">
-                <SelectValue placeholder="Select an item" />
+                <SelectValue placeholder="Select a scraped item" />
               </SelectTrigger>
               <SelectContent>
                 {itemOptions.map((option) => (
@@ -368,8 +406,8 @@ export default function AnalyticsPage() {
           {!selectedItem ? (
             <EmptyState
               icon={BarChart3}
-              title="Select an item"
-              description="Choose an item to view its price history."
+              title="Select a scraped item"
+              description="Choose a scraped item to view its price history."
             />
           ) : priceLoading ? (
             <Loading text="Loading price data..." />
@@ -405,7 +443,19 @@ export default function AnalyticsPage() {
                       color: "var(--theme-fg-primary)",
                     }}
                     labelStyle={{ color: "var(--theme-fg-secondary)" }}
-                    formatter={(value: number) => [formatPrice(value), "Price"]}
+                    formatter={(value: number, name: string) => [
+                      formatPrice(value),
+                      name === "price" ? "Sale Price" : "MRP"
+                    ]}
+                  />
+                  <Line
+                    type="monotone"
+                    dataKey="mrp"
+                    stroke="var(--theme-fg-secondary)"
+                    strokeWidth={1}
+                    strokeDasharray="5 5"
+                    dot={false}
+                    name="mrp"
                   />
                   <Line
                     type="monotone"
@@ -413,6 +463,7 @@ export default function AnalyticsPage() {
                     stroke="var(--theme-primary-500)"
                     strokeWidth={2}
                     dot={{ fill: "var(--theme-primary-500)", strokeWidth: 0, r: 3 }}
+                    name="price"
                   />
                 </LineChart>
               </ResponsiveContainer>

@@ -201,7 +201,7 @@ export default function LogsPage() {
                       )}
                     </TableCell>
                     <TableCell>
-                      <p className="truncate max-w-[200px] text-sm">
+                      <p className="truncate max-w-50 text-sm">
                         {log.message || "-"}
                       </p>
                     </TableCell>
@@ -211,7 +211,7 @@ export default function LogsPage() {
                           href={log.url}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="text-primary hover:underline text-sm truncate block max-w-[180px]"
+                          className="text-primary hover:underline text-sm truncate block max-w-45"
                         >
                           {log.url}
                         </a>

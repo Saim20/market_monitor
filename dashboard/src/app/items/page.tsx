@@ -2,11 +2,8 @@
 
 import { useState, useEffect } from "react";
 import { supabase } from "@/lib/supabase";
-import type { Subcategory } from "@/lib";
-import type { Category } from "@/lib";
-import type { Brand } from "@/lib";
-import type { Source } from "@/lib";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import type { Source, MasterProduct } from "@/lib";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -34,54 +31,62 @@ import {
   TableCell,
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { formatDate } from "@/lib/utils";
-import { Plus, Pencil, Trash2, Package, ExternalLink } from "lucide-react";
+import { formatPrice, formatDateTime } from "@/lib/utils";
+import { Plus, Pencil, Trash2, Package, ExternalLink, Link2, Link2Off, Tag } from "lucide-react";
 import { EmptyState } from "@/components/ui/empty-state";
 import { SearchInput } from "@/components/ui/search-input";
 import { Loading } from "@/components/ui/loading";
 
-type ItemWithRelations = {
+type ScrapedItemWithRelations = {
   id: string;
   url: string;
-  variety: string | null;
-  processing: string | null;
-  origin: string | null;
-  source_id: string;
-  brand_id: string;
-  subcategory_id: string;
+  raw_name: string | null;
+  barcode: string | null;
+  quantity_amount: number | null;
+  quantity_unit: string | null;
+  conversion_factor: number | null;
+  latest_price: number | null;
+  latest_mrp: number | null;
+  latest_scraped_at: string | null;
   is_active: boolean;
   created_at: string;
+  source_id: string;
+  master_product_id: string | null;
   sources: Source;
-  brands: Brand;
-  subcategories: Subcategory & { categories: Category };
+  master_products: MasterProduct | null;
 };
 
-type SubcategoryWithCategory = Subcategory & { categories: Category };
+type MasterProductWithRelations = MasterProduct & {
+  brands: { name: string };
+  subcategories: { name: string; categories: { name: string } };
+};
 
-export default function ItemsPage() {
-  const [items, setItems] = useState<ItemWithRelations[]>([]);
-  const [filteredItems, setFilteredItems] = useState<ItemWithRelations[]>([]);
+export default function ScrapedItemsPage() {
+  const [items, setItems] = useState<ScrapedItemWithRelations[]>([]);
+  const [filteredItems, setFilteredItems] = useState<ScrapedItemWithRelations[]>([]);
   const [sources, setSources] = useState<Source[]>([]);
-  const [brands, setBrands] = useState<Brand[]>([]);
-  const [categories, setCategories] = useState<Category[]>([]);
-  const [subcategories, setSubcategories] = useState<SubcategoryWithCategory[]>([]);
+  const [masterProducts, setMasterProducts] = useState<MasterProductWithRelations[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [filterSource, setFilterSource] = useState("");
-  const [filterCategory, setFilterCategory] = useState("");
+  const [filterLinked, setFilterLinked] = useState<string>("all");
   const [filterActive, setFilterActive] = useState<string>("all");
-  const [filterOrigin, setFilterOrigin] = useState<string>("all");
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [editingItem, setEditingItem] = useState<ItemWithRelations | null>(null);
+  const [isLinkModalOpen, setIsLinkModalOpen] = useState(false);
+  const [editingItem, setEditingItem] = useState<ScrapedItemWithRelations | null>(null);
+  const [linkingItem, setLinkingItem] = useState<ScrapedItemWithRelations | null>(null);
   const [formData, setFormData] = useState({
     url: "",
-    variety: "",
-    processing: "",
-    origin: "local",
+    raw_name: "",
+    barcode: "",
+    quantity_amount: "",
+    quantity_unit: "",
     source_id: "",
-    brand_id: "",
-    subcategory_id: "",
     is_active: true,
+  });
+  const [linkFormData, setLinkFormData] = useState({
+    master_product_id: "",
+    conversion_factor: "1",
   });
   const [saving, setSaving] = useState(false);
 
@@ -96,9 +101,9 @@ export default function ItemsPage() {
       filtered = filtered.filter(
         (item) =>
           item.url.toLowerCase().includes(search.toLowerCase()) ||
-          item.variety?.toLowerCase().includes(search.toLowerCase()) ||
-          item.processing?.toLowerCase().includes(search.toLowerCase()) ||
-          item.brands.name.toLowerCase().includes(search.toLowerCase())
+          item.raw_name?.toLowerCase().includes(search.toLowerCase()) ||
+          item.barcode?.toLowerCase().includes(search.toLowerCase()) ||
+          item.master_products?.name?.toLowerCase().includes(search.toLowerCase())
       );
     }
 
@@ -106,10 +111,10 @@ export default function ItemsPage() {
       filtered = filtered.filter((item) => item.source_id === filterSource);
     }
 
-    if (filterCategory) {
-      filtered = filtered.filter(
-        (item) => item.subcategories.categories.id === filterCategory
-      );
+    if (filterLinked === "linked") {
+      filtered = filtered.filter((item) => item.master_product_id !== null);
+    } else if (filterLinked === "unlinked") {
+      filtered = filtered.filter((item) => item.master_product_id === null);
     }
 
     if (filterActive !== "all") {
@@ -118,14 +123,8 @@ export default function ItemsPage() {
       );
     }
 
-    if (filterOrigin !== "all") {
-      filtered = filtered.filter(
-        (item) => item.origin === filterOrigin
-      );
-    }
-
     setFilteredItems(filtered);
-  }, [items, search, filterSource, filterCategory, filterActive, filterOrigin]);
+  }, [items, search, filterSource, filterLinked, filterActive]);
 
   async function fetchData() {
     setLoading(true);
@@ -133,25 +132,22 @@ export default function ItemsPage() {
     const [
       { data: itemsData },
       { data: sourcesData },
-      { data: brandsData },
-      { data: categoriesData },
-      { data: subcategoriesData },
+      { data: masterProductsData },
     ] = await Promise.all([
       supabase
-        .from("items")
-        .select("*, sources(*), brands(*), subcategories(*, categories(*))")
+        .from("scraped_items")
+        .select("*, sources(*), master_products(*)")
         .order("created_at", { ascending: false }),
       supabase.from("sources").select("*").order("name"),
-      supabase.from("brands").select("*").order("name"),
-      supabase.from("categories").select("*").order("name"),
-      supabase.from("subcategories").select("*, categories(*)").order("name"),
+      supabase
+        .from("master_products")
+        .select("*, brands(name), subcategories(name, categories(name))")
+        .order("name"),
     ]);
 
-    setItems((itemsData as ItemWithRelations[]) || []);
+    setItems((itemsData as ScrapedItemWithRelations[]) || []);
     setSources(sourcesData || []);
-    setBrands(brandsData || []);
-    setCategories(categoriesData || []);
-    setSubcategories((subcategoriesData as SubcategoryWithCategory[]) || []);
+    setMasterProducts((masterProductsData as MasterProductWithRelations[]) || []);
     setLoading(false);
   }
 
@@ -159,30 +155,37 @@ export default function ItemsPage() {
     setEditingItem(null);
     setFormData({
       url: "",
-      variety: "",
-      processing: "",
-      origin: "local",
+      raw_name: "",
+      barcode: "",
+      quantity_amount: "",
+      quantity_unit: "",
       source_id: sources[0]?.id || "",
-      brand_id: brands[0]?.id || "",
-      subcategory_id: subcategories[0]?.id || "",
       is_active: true,
     });
     setIsModalOpen(true);
   }
 
-  function openEditModal(item: ItemWithRelations) {
+  function openEditModal(item: ScrapedItemWithRelations) {
     setEditingItem(item);
     setFormData({
       url: item.url,
-      variety: item.variety || "",
-      processing: item.processing || "",
-      origin: item.origin || "local",
+      raw_name: item.raw_name || "",
+      barcode: item.barcode || "",
+      quantity_amount: item.quantity_amount?.toString() || "",
+      quantity_unit: item.quantity_unit || "",
       source_id: item.source_id,
-      brand_id: item.brand_id,
-      subcategory_id: item.subcategory_id,
       is_active: item.is_active,
     });
     setIsModalOpen(true);
+  }
+
+  function openLinkModal(item: ScrapedItemWithRelations) {
+    setLinkingItem(item);
+    setLinkFormData({
+      master_product_id: item.master_product_id || "",
+      conversion_factor: item.conversion_factor?.toString() || "1",
+    });
+    setIsLinkModalOpen(true);
   }
 
   async function handleSubmit(e: React.FormEvent) {
@@ -190,15 +193,19 @@ export default function ItemsPage() {
     setSaving(true);
 
     const data = {
-      ...formData,
-      variety: formData.variety || null,
-      processing: formData.processing || null,
+      url: formData.url,
+      raw_name: formData.raw_name || null,
+      barcode: formData.barcode || null,
+      quantity_amount: formData.quantity_amount ? parseFloat(formData.quantity_amount) : null,
+      quantity_unit: formData.quantity_unit || null,
+      source_id: formData.source_id,
+      is_active: formData.is_active,
     };
 
     if (editingItem) {
-      await supabase.from("items").update(data).eq("id", editingItem.id);
+      await supabase.from("scraped_items").update(data).eq("id", editingItem.id);
     } else {
-      await supabase.from("items").insert(data);
+      await supabase.from("scraped_items").insert(data);
     }
 
     setSaving(false);
@@ -206,19 +213,38 @@ export default function ItemsPage() {
     fetchData();
   }
 
-  async function handleDelete(id: string) {
-    if (!confirm("Are you sure you want to delete this item?")) return;
+  async function handleLinkSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!linkingItem) return;
+    setSaving(true);
 
-    const { error } = await supabase.from("items").delete().eq("id", id);
+    const data = {
+      master_product_id: linkFormData.master_product_id || null,
+      conversion_factor: linkFormData.master_product_id
+        ? parseFloat(linkFormData.conversion_factor) || 1
+        : null,
+    };
+
+    await supabase.from("scraped_items").update(data).eq("id", linkingItem.id);
+
+    setSaving(false);
+    setIsLinkModalOpen(false);
+    fetchData();
+  }
+
+  async function handleDelete(id: string) {
+    if (!confirm("Are you sure you want to delete this scraped item? This will also delete all price history.")) return;
+
+    const { error } = await supabase.from("scraped_items").delete().eq("id", id);
     if (error) {
-      alert("Cannot delete item. It may have price entries.");
+      alert("Cannot delete item: " + error.message);
       return;
     }
     fetchData();
   }
 
   async function handleToggleActive(id: string, currentStatus: boolean) {
-    await supabase.from("items").update({ is_active: !currentStatus }).eq("id", id);
+    await supabase.from("scraped_items").update({ is_active: !currentStatus }).eq("id", id);
     setItems(
       items.map((item) =>
         item.id === id ? { ...item, is_active: !currentStatus } : item
@@ -227,118 +253,123 @@ export default function ItemsPage() {
   }
 
   const sourceOptions = sources.map((s) => ({ value: s.id, label: s.name }));
-  const brandOptions = brands.map((b) => ({ value: b.id, label: b.name }));
-  const subcategoryOptions = subcategories.map((s) => ({
-    value: s.id,
-    label: `${s.categories.name} → ${s.name}`,
+  const masterProductOptions = masterProducts.map((mp) => ({
+    value: mp.id,
+    label: `${mp.brands.name} - ${mp.name} (${mp.subcategories.categories.name} → ${mp.subcategories.name})`,
   }));
 
-  const canCreate = sources.length > 0 && brands.length > 0 && subcategories.length > 0;
+  const stats = {
+    total: items.length,
+    linked: items.filter((i) => i.master_product_id !== null).length,
+    unlinked: items.filter((i) => i.master_product_id === null).length,
+    active: items.filter((i) => i.is_active).length,
+  };
 
   return (
     <div className="space-y-8">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-6">
         <div className="space-y-2">
-          <h1 className="text-2xl font-semibold text-foreground">Items</h1>
+          <h1 className="text-2xl font-semibold text-foreground">Scraped Items</h1>
           <p className="text-sm text-muted-foreground">
-            Manage products to scrape across all sources
+            Manage URLs to scrape and link them to master products
           </p>
         </div>
-        <Button onClick={openCreateModal} disabled={!canCreate} size="sm">
+        <Button onClick={openCreateModal} disabled={sources.length === 0} size="sm">
           <Plus className="h-4 w-4" />
-          Add Item
+          Add Scraped Item
         </Button>
       </div>
 
-      {!canCreate && !loading && (
+      {/* Stats */}
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         <Card>
-          <CardContent>
-            <EmptyState
-              icon={Package}
-              title="Setup Required"
-              description="You need to create sources, brands, and subcategories before adding items."
-              className="py-12"
-            />
+          <CardContent className="pt-4">
+            <div className="text-2xl font-bold">{stats.total}</div>
+            <p className="text-xs text-muted-foreground">Total Items</p>
           </CardContent>
         </Card>
-      )}
-
-      {canCreate && (
         <Card>
-          <CardHeader className="pb-5">
-            <div className="flex flex-col gap-4">
-              <SearchInput
-                placeholder="Search items..."
-                onSearch={setSearch}
-                className="w-full"
-              />
-              <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
-                <select
-                  value={filterSource}
-                  onChange={(e) => setFilterSource(e.target.value)}
-                  className="flex h-9 w-full rounded-lg bg-input px-3 py-2 text-sm text-foreground transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-1 focus:ring-offset-background"
-                >
-                  <option value="">All Sources</option>
-                  {sources.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.name}
-                    </option>
-                  ))}
-                </select>
-                <select
-                  value={filterCategory}
-                  onChange={(e) => setFilterCategory(e.target.value)}
-                  className="flex h-9 w-full rounded-lg bg-input px-3 py-2 text-sm text-foreground transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-1 focus:ring-offset-background"
-                >
-                  <option value="">All Categories</option>
-                  {categories.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name}
-                    </option>
-                  ))}
-                </select>
-                <select
-                  value={filterOrigin}
-                  onChange={(e) => setFilterOrigin(e.target.value)}
-                  className="flex h-9 w-full rounded-lg bg-input px-3 py-2 text-sm text-foreground transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-1 focus:ring-offset-background"
-                >
-                  <option value="all">All Origins</option>
-                  <option value="local">Local</option>
-                  <option value="foreign">Foreign</option>
-                </select>
-                <select
-                  value={filterActive}
-                  onChange={(e) => setFilterActive(e.target.value)}
-                  className="flex h-9 w-full rounded-lg bg-input px-3 py-2 text-sm text-foreground transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-1 focus:ring-offset-background"
-                >
-                  <option value="all">All Status</option>
-                  <option value="active">Active</option>
-                  <option value="inactive">Inactive</option>
-                </select>
-              </div>
+          <CardContent className="pt-4">
+            <div className="text-2xl font-bold text-green-500">{stats.linked}</div>
+            <p className="text-xs text-muted-foreground">Linked</p>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="pt-4">
+            <div className="text-2xl font-bold text-amber-500">{stats.unlinked}</div>
+            <p className="text-xs text-muted-foreground">Needs Curation</p>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="pt-4">
+            <div className="text-2xl font-bold text-blue-500">{stats.active}</div>
+            <p className="text-xs text-muted-foreground">Active</p>
+          </CardContent>
+        </Card>
+      </div>
+
+      <Card>
+        <CardHeader className="pb-5">
+          <div className="flex flex-col gap-4">
+            <SearchInput
+              placeholder="Search by URL, name, barcode, or master product..."
+              onSearch={setSearch}
+              className="w-full"
+            />
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <select
+                value={filterSource}
+                onChange={(e) => setFilterSource(e.target.value)}
+                className="flex h-9 w-full rounded-lg bg-input px-3 py-2 text-sm text-foreground transition-colors focus:outline-none focus:ring-2 focus:ring-ring"
+              >
+                <option value="">All Sources</option>
+                {sources.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name}
+                  </option>
+                ))}
+              </select>
+              <select
+                value={filterLinked}
+                onChange={(e) => setFilterLinked(e.target.value)}
+                className="flex h-9 w-full rounded-lg bg-input px-3 py-2 text-sm text-foreground transition-colors focus:outline-none focus:ring-2 focus:ring-ring"
+              >
+                <option value="all">All Items</option>
+                <option value="linked">Linked to Master Product</option>
+                <option value="unlinked">Needs Curation</option>
+              </select>
+              <select
+                value={filterActive}
+                onChange={(e) => setFilterActive(e.target.value)}
+                className="flex h-9 w-full rounded-lg bg-input px-3 py-2 text-sm text-foreground transition-colors focus:outline-none focus:ring-2 focus:ring-ring"
+              >
+                <option value="all">All Status</option>
+                <option value="active">Active</option>
+                <option value="inactive">Inactive</option>
+              </select>
             </div>
-          </CardHeader>
-          <CardContent>
-            {loading ? (
-              <Loading text="Loading items..." />
-            ) : filteredItems.length === 0 ? (
-              <EmptyState
-                icon={Package}
-                title={search || filterSource || filterCategory || filterActive !== "all" ? "No items match your filters" : "No items yet"}
-                description={search || filterSource || filterCategory || filterActive !== "all" ? "Try adjusting your filters." : "Add your first item to get started."}
-              />
-            ) : (
+          </div>
+        </CardHeader>
+        <CardContent>
+          {loading ? (
+            <Loading text="Loading scraped items..." />
+          ) : filteredItems.length === 0 ? (
+            <EmptyState
+              icon={Package}
+              title={search || filterSource || filterLinked !== "all" ? "No items match your filters" : "No scraped items yet"}
+              description={search || filterSource || filterLinked !== "all" ? "Try adjusting your filters." : "Add URLs to start scraping prices."}
+            />
+          ) : (
+            <div className="overflow-x-auto">
               <Table>
                 <TableHeader>
                   <TableRow>
                     <TableHead className="w-16">Active</TableHead>
-                    <TableHead>Brand / Variety</TableHead>
-                    <TableHead className="hidden lg:table-cell">Processing</TableHead>
-                    <TableHead className="hidden xl:table-cell">Origin</TableHead>
-                    <TableHead className="hidden md:table-cell">Category</TableHead>
+                    <TableHead>Product Info</TableHead>
+                    <TableHead className="hidden md:table-cell">Master Product</TableHead>
+                    <TableHead className="hidden lg:table-cell">Latest Price</TableHead>
                     <TableHead className="hidden sm:table-cell">Source</TableHead>
-                    <TableHead className="hidden 2xl:table-cell">URL</TableHead>
-                    <TableHead className="w-20">Actions</TableHead>
+                    <TableHead className="w-32">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -347,55 +378,92 @@ export default function ItemsPage() {
                       <TableCell>
                         <Switch
                           checked={item.is_active}
-                          onCheckedChange={() =>
-                            handleToggleActive(item.id, item.is_active)
-                          }
+                          onCheckedChange={() => handleToggleActive(item.id, item.is_active)}
                         />
                       </TableCell>
                       <TableCell>
-                        <div>
-                          <span className="font-medium">{item.brands.name}</span>
-                          {item.variety && (
-                            <span className="text-muted-foreground"> ({item.variety})</span>
-                          )}
+                        <div className="space-y-1">
+                          <div className="font-medium text-sm line-clamp-1">
+                            {item.raw_name || "No name"}
+                          </div>
+                          <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                            {item.quantity_amount && item.quantity_unit && (
+                              <Badge variant="outline" className="text-xs">
+                                {item.quantity_amount} {item.quantity_unit}
+                              </Badge>
+                            )}
+                            {item.barcode && (
+                              <span className="flex items-center gap-1">
+                                <Tag className="h-3 w-3" />
+                                {item.barcode}
+                              </span>
+                            )}
+                          </div>
+                          <a
+                            href={item.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="flex items-center gap-1 text-primary hover:underline text-xs max-w-50 truncate"
+                          >
+                            <ExternalLink className="h-3 w-3 shrink-0" />
+                            <span className="truncate">{item.url}</span>
+                          </a>
                         </div>
                       </TableCell>
+                      <TableCell className="hidden md:table-cell">
+                        {item.master_products ? (
+                          <div className="space-y-1">
+                            <div className="font-medium text-sm flex items-center gap-1">
+                              <Link2 className="h-3 w-3 text-green-500" />
+                              {item.master_products.name}
+                            </div>
+                            {item.conversion_factor && item.conversion_factor !== 1 && (
+                              <Badge variant="secondary" className="text-xs">
+                                ×{item.conversion_factor}
+                              </Badge>
+                            )}
+                          </div>
+                        ) : (
+                          <Badge variant="outline" className="text-amber-500 border-amber-500">
+                            <Link2Off className="h-3 w-3 mr-1" />
+                            Not Linked
+                          </Badge>
+                        )}
+                      </TableCell>
                       <TableCell className="hidden lg:table-cell">
-                        {item.processing ? (
-                          <Badge variant="secondary">{item.processing}</Badge>
+                        {item.latest_price ? (
+                          <div className="space-y-1">
+                            <div className="font-medium">
+                              {formatPrice(item.latest_price)}
+                            </div>
+                            {item.latest_mrp && item.latest_price < item.latest_mrp && (
+                              <div className="text-xs text-muted-foreground line-through">
+                                {formatPrice(item.latest_mrp)}
+                              </div>
+                            )}
+                            {item.latest_scraped_at && (
+                              <div className="text-xs text-muted-foreground">
+                                {formatDateTime(item.latest_scraped_at)}
+                              </div>
+                            )}
+                          </div>
                         ) : (
                           <span className="text-muted-foreground">—</span>
                         )}
                       </TableCell>
-                      <TableCell className="hidden xl:table-cell">
-                        <Badge
-                          variant={item.origin === "local" ? "default" : "secondary"}
-                          className={item.origin === "local" ? "bg-green-600" : "bg-blue-600"}
-                        >
-                          {item.origin === "local" ? "Local" : "Foreign"}
-                        </Badge>
-                      </TableCell>
-                      <TableCell className="hidden md:table-cell">
-                        <span className="text-muted-foreground text-sm">
-                          {item.subcategories.categories.name} → {item.subcategories.name}
-                        </span>
-                      </TableCell>
                       <TableCell className="hidden sm:table-cell">
                         <Badge variant="secondary">{item.sources.name}</Badge>
                       </TableCell>
-                      <TableCell className="hidden 2xl:table-cell">
-                        <a
-                          href={item.url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="flex items-center gap-1 text-primary hover:underline text-sm truncate max-w-[180px]"
-                        >
-                          <ExternalLink className="h-3 w-3 shrink-0" />
-                          <span className="truncate">{item.url}</span>
-                        </a>
-                      </TableCell>
                       <TableCell>
                         <div className="flex items-center gap-1">
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => openLinkModal(item)}
+                            title="Link to Master Product"
+                          >
+                            <Link2 className="h-4 w-4" />
+                          </Button>
                           <Button
                             variant="ghost"
                             size="icon"
@@ -416,36 +484,33 @@ export default function ItemsPage() {
                   ))}
                 </TableBody>
               </Table>
-            )}
-          </CardContent>
-        </Card>
-      )}
+            </div>
+          )}
+        </CardContent>
+      </Card>
 
+      {/* Create/Edit Modal */}
       <Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>{editingItem ? "Edit Item" : "Add Item"}</DialogTitle>
+            <DialogTitle>{editingItem ? "Edit Scraped Item" : "Add Scraped Item"}</DialogTitle>
           </DialogHeader>
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="space-y-2">
-              <Label htmlFor="url">Product URL</Label>
+              <Label htmlFor="url">Product URL *</Label>
               <Input
                 id="url"
                 value={formData.url}
-                onChange={(e) =>
-                  setFormData({ ...formData, url: e.target.value })
-                }
+                onChange={(e) => setFormData({ ...formData, url: e.target.value })}
                 placeholder="https://chaldal.com/product/..."
                 required
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="source_id">Source</Label>
+              <Label htmlFor="source_id">Source *</Label>
               <Select
                 value={formData.source_id}
-                onValueChange={(val) =>
-                  setFormData({ ...formData, source_id: val })
-                }
+                onValueChange={(val) => setFormData({ ...formData, source_id: val })}
               >
                 <SelectTrigger>
                   <SelectValue placeholder="Select source" />
@@ -460,112 +525,131 @@ export default function ItemsPage() {
               </Select>
             </div>
             <div className="space-y-2">
-              <Label htmlFor="brand_id">Brand</Label>
-              <Select
-                value={formData.brand_id}
-                onValueChange={(val) =>
-                  setFormData({ ...formData, brand_id: val })
-                }
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder="Select brand" />
-                </SelectTrigger>
-                <SelectContent>
-                  {brandOptions.map((opt) => (
-                    <SelectItem key={opt.value} value={opt.value}>
-                      {opt.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="subcategory_id">Subcategory</Label>
-              <Select
-                value={formData.subcategory_id}
-                onValueChange={(val) =>
-                  setFormData({ ...formData, subcategory_id: val })
-                }
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder="Select subcategory" />
-                </SelectTrigger>
-                <SelectContent>
-                  {subcategoryOptions.map((opt) => (
-                    <SelectItem key={opt.value} value={opt.value}>
-                      {opt.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="variety">Variety (optional)</Label>
+              <Label htmlFor="raw_name">Product Name (from site)</Label>
               <Input
-                id="variety"
-                value={formData.variety}
-                onChange={(e) =>
-                  setFormData({ ...formData, variety: e.target.value })
-                }
-                placeholder="e.g., Hilsa, Rohu, Miniket"
+                id="raw_name"
+                value={formData.raw_name}
+                onChange={(e) => setFormData({ ...formData, raw_name: e.target.value })}
+                placeholder="Product name as shown on site"
               />
             </div>
-            <div className="space-y-2">
-              <Label htmlFor="processing">Processing (optional)</Label>
-              <Input
-                id="processing"
-                value={formData.processing}
-                onChange={(e) =>
-                  setFormData({ ...formData, processing: e.target.value })
-                }
-                placeholder="e.g., Cut, Whole, Filleted"
-              />
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label htmlFor="quantity_amount">Quantity</Label>
+                <Input
+                  id="quantity_amount"
+                  type="number"
+                  step="0.001"
+                  value={formData.quantity_amount}
+                  onChange={(e) => setFormData({ ...formData, quantity_amount: e.target.value })}
+                  placeholder="5"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="quantity_unit">Unit</Label>
+                <Input
+                  id="quantity_unit"
+                  value={formData.quantity_unit}
+                  onChange={(e) => setFormData({ ...formData, quantity_unit: e.target.value })}
+                  placeholder="kg, gm, L, ml, pcs"
+                />
+              </div>
             </div>
             <div className="space-y-2">
-              <Label htmlFor="origin">Origin</Label>
-              <Select
-                value={formData.origin}
-                onValueChange={(val) =>
-                  setFormData({ ...formData, origin: val })
-                }
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder="Select origin" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="local">Local (Bangladesh-produced)</SelectItem>
-                  <SelectItem value="foreign">Foreign (Imported)</SelectItem>
-                </SelectContent>
-              </Select>
+              <Label htmlFor="barcode">Barcode (EAN/GTIN)</Label>
+              <Input
+                id="barcode"
+                value={formData.barcode}
+                onChange={(e) => setFormData({ ...formData, barcode: e.target.value })}
+                placeholder="1234567890123"
+              />
             </div>
             <div className="flex items-center gap-3 p-3 rounded-lg bg-muted/30">
               <Switch
                 checked={formData.is_active}
-                onCheckedChange={(checked) =>
-                  setFormData({ ...formData, is_active: checked })
-                }
+                onCheckedChange={(checked) => setFormData({ ...formData, is_active: checked })}
               />
               <div className="pl-4">
                 <label className="text-sm font-medium text-foreground">
                   {formData.is_active ? "Active" : "Inactive"}
                 </label>
                 <p className="text-xs text-muted-foreground">
-                  {formData.is_active
-                    ? "Item will be included in scraping."
-                    : "Item will be excluded from scraping."}
+                  {formData.is_active ? "Item will be scraped." : "Item will be skipped."}
                 </p>
               </div>
             </div>
             <DialogFooter>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setIsModalOpen(false)}
-              >
+              <Button type="button" variant="outline" onClick={() => setIsModalOpen(false)}>
                 Cancel
               </Button>
               <Button type="submit" disabled={saving}>
                 {saving ? "Saving..." : editingItem ? "Update" : "Create"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Link to Master Product Modal */}
+      <Dialog open={isLinkModalOpen} onOpenChange={setIsLinkModalOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Link to Master Product</DialogTitle>
+          </DialogHeader>
+          <form onSubmit={handleLinkSubmit} className="space-y-4">
+            {linkingItem && (
+              <div className="p-3 rounded-lg bg-muted/30 space-y-1">
+                <div className="font-medium text-sm">{linkingItem.raw_name || "Unnamed Item"}</div>
+                <div className="text-xs text-muted-foreground truncate">{linkingItem.url}</div>
+                {linkingItem.quantity_amount && linkingItem.quantity_unit && (
+                  <Badge variant="outline" className="text-xs">
+                    {linkingItem.quantity_amount} {linkingItem.quantity_unit}
+                  </Badge>
+                )}
+              </div>
+            )}
+            <div className="space-y-2">
+              <Label htmlFor="master_product_id">Master Product</Label>
+              <Select
+                value={linkFormData.master_product_id}
+                onValueChange={(val) => setLinkFormData({ ...linkFormData, master_product_id: val })}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="Select master product (or leave empty to unlink)" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="">-- No Link (Unlink) --</SelectItem>
+                  {masterProductOptions.map((opt) => (
+                    <SelectItem key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            {linkFormData.master_product_id && (
+              <div className="space-y-2">
+                <Label htmlFor="conversion_factor">Conversion Factor</Label>
+                <Input
+                  id="conversion_factor"
+                  type="number"
+                  step="0.000001"
+                  value={linkFormData.conversion_factor}
+                  onChange={(e) => setLinkFormData({ ...linkFormData, conversion_factor: e.target.value })}
+                  placeholder="1"
+                />
+                <p className="text-xs text-muted-foreground">
+                  Multiplier to convert this item&apos;s quantity to master product&apos;s base unit.
+                  E.g., if master is kg and this item is 500gm, use 0.5
+                </p>
+              </div>
+            )}
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setIsLinkModalOpen(false)}>
+                Cancel
+              </Button>
+              <Button type="submit" disabled={saving}>
+                {saving ? "Saving..." : linkFormData.master_product_id ? "Link" : "Unlink"}
               </Button>
             </DialogFooter>
           </form>

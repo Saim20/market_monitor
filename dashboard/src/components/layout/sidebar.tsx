@@ -11,6 +11,7 @@ import {
   Globe,
   FileText,
   BarChart3,
+  Box,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -20,7 +21,8 @@ const navigation = [
   { name: "Brands", href: "/brands", icon: Tags },
   { name: "Categories", href: "/categories", icon: FolderTree },
   { name: "Subcategories", href: "/subcategories", icon: Layers },
-  { name: "Items", href: "/items", icon: Package },
+  { name: "Master Products", href: "/products", icon: Box },
+  { name: "Scraped Items", href: "/items", icon: Package },
   { name: "Scrape Logs", href: "/logs", icon: FileText },
   { name: "Analytics", href: "/analytics", icon: BarChart3 },
 ];

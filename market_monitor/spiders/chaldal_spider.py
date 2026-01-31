@@ -82,18 +82,21 @@ class ChaldalSpider(BaseMarketSpider):
         clean_price = float(price_value)
         clean_unit = self._extract_unit_price(clean_price, volume_text)
         
+        # Build result dict with required fields
+        # Note: volume/unit are static properties of scraped_item, not stored in price_history
+        # MRP calculation and stock_status ENUM conversion handled by base spider
         result = {
             'raw_price': clean_price,
-            'volume': volume_text.strip() if volume_text else None,
             'normalized_price': clean_unit['price'],
-            'unit': clean_unit['unit'],
             'in_stock': in_stock,
-            'stock_status': stock_message,
-            'is_on_sale': original_price is not None
         }
         
-        # Add original price if product is on sale
-        if original_price is not None:
+        # Add optional stock_status for limited availability detection
+        if 'limited' in stock_message.lower():
+            result['stock_status'] = stock_message
+        
+        # Add original price only if product is on sale (MRP > current price)
+        if original_price is not None and original_price > clean_price:
             result['original_price'] = original_price
         
         return result
