@@ -3,30 +3,9 @@
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import {
-  LayoutDashboard,
-  Tags,
-  FolderTree,
-  Layers,
-  Package,
-  Globe,
-  FileText,
-  BarChart3,
-  Menu,
-  X,
-} from "lucide-react";
+import { BarChart3, Menu, X } from "lucide-react";
 import { cn } from "@/lib/utils";
-
-const navigation = [
-  { name: "Dashboard", href: "/", icon: LayoutDashboard },
-  { name: "Sources", href: "/sources", icon: Globe },
-  { name: "Brands", href: "/brands", icon: Tags },
-  { name: "Categories", href: "/categories", icon: FolderTree },
-  { name: "Subcategories", href: "/subcategories", icon: Layers },
-  { name: "Items", href: "/items", icon: Package },
-  { name: "Scrape Logs", href: "/logs", icon: FileText },
-  { name: "Analytics", href: "/analytics", icon: BarChart3 },
-];
+import { navigation } from "./navigation";
 
 export function MobileHeader() {
   const [isOpen, setIsOpen] = useState(false);
