@@ -62,7 +62,10 @@ type ScrapedItemWithRelations = {
     base_url: string;
     spider_name: string;
   };
-  master_products: MasterProduct | null;
+  master_products: (MasterProduct & {
+    created_at: string | null;
+    updated_at: string | null;
+  }) | null;
 };
 
 type MasterProductWithRelations = MasterProduct & {
@@ -145,7 +148,9 @@ export function ScrapedItemsContent() {
               base_unit,
               base_quantity,
               variant_label,
-              barcode
+              barcode,
+              created_at,
+              updated_at
             )
           `)
           .order("created_at", { ascending: false }),
@@ -402,7 +407,7 @@ export function ScrapedItemsContent() {
               />
             </div>
             <Select value={filterSource} onValueChange={setFilterSource}>
-              <SelectTrigger className="w-full sm:w-[200px]">
+              <SelectTrigger className="w-full sm:w-50">
                 <SelectValue placeholder="All Sources" />
               </SelectTrigger>
               <SelectContent>
@@ -415,7 +420,7 @@ export function ScrapedItemsContent() {
               </SelectContent>
             </Select>
             <Select value={filterLinked} onValueChange={setFilterLinked}>
-              <SelectTrigger className="w-full sm:w-[200px]">
+              <SelectTrigger className="w-full sm:w-50">
                 <SelectValue placeholder="Link Status" />
               </SelectTrigger>
               <SelectContent>
@@ -425,7 +430,7 @@ export function ScrapedItemsContent() {
               </SelectContent>
             </Select>
             <Select value={filterActive} onValueChange={setFilterActive}>
-              <SelectTrigger className="w-full sm:w-[200px]">
+              <SelectTrigger className="w-full sm:w-50">
                 <SelectValue placeholder="Active Status" />
               </SelectTrigger>
               <SelectContent>
