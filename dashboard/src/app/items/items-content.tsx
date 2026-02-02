@@ -83,7 +83,7 @@ export function ScrapedItemsContent() {
   const [masterProducts, setMasterProducts] = useState<MasterProductWithRelations[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
-  const [filterSource, setFilterSource] = useState("");
+  const [filterSource, setFilterSource] = useState("all");
   const [filterLinked, setFilterLinked] = useState<string>("all");
   const [filterActive, setFilterActive] = useState<string>("all");
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -192,7 +192,7 @@ export function ScrapedItemsContent() {
       );
     }
 
-    if (filterSource) {
+    if (filterSource && filterSource !== "all") {
       filtered = filtered.filter((item) => item.source_id === filterSource);
     }
 
@@ -411,7 +411,7 @@ export function ScrapedItemsContent() {
                 <SelectValue placeholder="All Sources" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="">All Sources</SelectItem>
+                <SelectItem value="all">All Sources</SelectItem>
                 {sources.map((source) => (
                   <SelectItem key={source.id} value={source.id}>
                     {source.name}
@@ -681,6 +681,14 @@ export function ScrapedItemsContent() {
               </Select>
             </div>
             <div>
+              <Label htmlFor="master_product_search_main">Search Master Products</Label>
+              <SearchInput
+                value={masterProductSearch}
+                onSearch={setMasterProductSearch}
+                placeholder="Search by name or brand..."
+              />
+            </div>
+            <div>
               <Label htmlFor="master_product">Master Product (Optional)</Label>
               <Select
                 value={formData.master_product_id}
@@ -691,9 +699,17 @@ export function ScrapedItemsContent() {
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="none">None (unlinked)</SelectItem>
-                  {masterProducts.map((mp) => (
+                  {filteredMasterProducts.map((mp) => (
                     <SelectItem key={mp.id} value={mp.id}>
-                      {mp.name} ({mp.brands.name})
+                      <div>
+                        <div>{mp.name}</div>
+                        <div className="text-xs text-muted-foreground">
+                          {mp.brands.name}
+                          {mp.variety && ` • ${mp.variety}`}
+                          {mp.processing && ` • ${mp.processing}`}
+                          {` • ${mp.base_quantity} ${mp.base_unit}`}
+                        </div>
+                      </div>
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -776,7 +792,10 @@ export function ScrapedItemsContent() {
                         <div>
                           <div>{mp.name}</div>
                           <div className="text-xs text-muted-foreground">
-                            {mp.brands.name} • {mp.base_quantity} {mp.base_unit}
+                            {mp.brands.name}
+                            {mp.variety && ` • ${mp.variety}`}
+                            {mp.processing && ` • ${mp.processing}`}
+                            {` • ${mp.base_quantity} ${mp.base_unit}`}
                           </div>
                         </div>
                       </SelectItem>

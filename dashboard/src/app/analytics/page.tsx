@@ -13,6 +13,8 @@ import {
 import { Loading } from "@/components/ui/loading";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Badge } from "@/components/ui/badge";
+import { SearchInput } from "@/components/ui/search-input";
+import { Label } from "@/components/ui/label";
 import { formatPrice, formatDate } from "@/lib/utils";
 import { TrendingUp, TrendingDown, Minus, BarChart3, ShoppingCart, Package } from "lucide-react";
 import {
@@ -35,6 +37,9 @@ type MasterProductOption = {
   category_name: string;
   brand_name: string;
   base_unit: string;
+  variety: string | null;
+  processing: string | null;
+  base_quantity: number | null;
 };
 
 type ScrapedItemOption = {
@@ -93,6 +98,7 @@ export default function AnalyticsPage() {
   const [scrapedItems, setScrapedItems] = useState<ScrapedItemOption[]>([]);
   const [selectedItem, setSelectedItem] = useState<string>("");
   const [selectedMasterProduct, setSelectedMasterProduct] = useState<string>("");
+  const [masterProductSearch, setMasterProductSearch] = useState<string>("");
   const [priceHistory, setPriceHistory] = useState<PriceEntry[]>([]);
   const [crossSourceHistory, setCrossSourceHistory] = useState<PriceEntry[]>([]);
   const [crossSourcePrices, setCrossSourcePrices] = useState<CrossSourcePrice[]>([]);
@@ -157,6 +163,9 @@ export default function AnalyticsPage() {
         id,
         name,
         base_unit,
+        base_quantity,
+        variety,
+        processing,
         brands(id, name),
         subcategories(name, categories(id, name))
       `)
@@ -181,6 +190,9 @@ export default function AnalyticsPage() {
       category_name: mp.subcategories.categories.name,
       brand_name: mp.brands.name,
       base_unit: mp.base_unit || 'unit',
+      variety: mp.variety,
+      processing: mp.processing,
+      base_quantity: mp.base_quantity,
     }));
 
     const formattedScrapedItems: ScrapedItemOption[] = (scrapedItemsData || []).map((item: any) => ({
@@ -576,7 +588,16 @@ export default function AnalyticsPage() {
     label: item.label,
   }));
 
-  const masterProductOptions = masterProducts.map((mp) => ({
+  const filteredMasterProducts = masterProductSearch
+    ? masterProducts.filter((mp) =>
+        mp.label.toLowerCase().includes(masterProductSearch.toLowerCase()) ||
+        mp.brand_name.toLowerCase().includes(masterProductSearch.toLowerCase()) ||
+        mp.variety?.toLowerCase().includes(masterProductSearch.toLowerCase()) ||
+        mp.category_name.toLowerCase().includes(masterProductSearch.toLowerCase())
+      )
+    : masterProducts;
+
+  const masterProductOptions = filteredMasterProducts.map((mp) => ({
     value: mp.id,
     label: mp.label,
   }));
@@ -673,19 +694,38 @@ export default function AnalyticsPage() {
           <CardTitle>Master Product Cross-Source Comparison</CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="mb-4">
-            <Select value={selectedMasterProduct} onValueChange={setSelectedMasterProduct}>
-              <SelectTrigger>
-                <SelectValue placeholder="Select a master product" />
-              </SelectTrigger>
-              <SelectContent>
-                {masterProductOptions.map((option) => (
-                  <SelectItem key={option.value} value={option.value}>
-                    {option.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+          <div className="space-y-4 mb-4">
+            <div>
+              <Label htmlFor="master_product_search">Search Master Products</Label>
+              <SearchInput
+                value={masterProductSearch}
+                onSearch={setMasterProductSearch}
+                placeholder="Search by name, brand, variety, or category..."
+              />
+            </div>
+            <div>
+              <Label htmlFor="master_product_select">Select Master Product</Label>
+              <Select value={selectedMasterProduct} onValueChange={setSelectedMasterProduct}>
+                <SelectTrigger id="master_product_select">
+                  <SelectValue placeholder="Select a master product" />
+                </SelectTrigger>
+                <SelectContent>
+                  {filteredMasterProducts.map((mp) => (
+                    <SelectItem key={mp.id} value={mp.id}>
+                      <div>
+                        <div>{mp.label}</div>
+                        <div className="text-xs text-muted-foreground">
+                          {mp.category_name}
+                          {mp.variety && ` • ${mp.variety}`}
+                          {mp.processing && ` • ${mp.processing}`}
+                          {mp.base_quantity && ` • ${mp.base_quantity} ${mp.base_unit}`}
+                        </div>
+                      </div>
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
           </div>
 
           {!selectedMasterProduct ? (
