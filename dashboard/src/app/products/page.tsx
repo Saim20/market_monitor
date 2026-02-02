@@ -73,6 +73,7 @@ export default function MasterProductsPage() {
   const [formData, setFormData] = useState({
     name: "",
     brand_id: "",
+    category_id: "",
     subcategory_id: "",
     variety: "",
     processing: "",
@@ -163,6 +164,7 @@ export default function MasterProductsPage() {
     setFormData({
       name: "",
       brand_id: brands[0]?.id || "",
+      category_id: categories[0]?.id || "",
       subcategory_id: subcategories[0]?.id || "",
       variety: "",
       processing: "",
@@ -180,6 +182,7 @@ export default function MasterProductsPage() {
     setFormData({
       name: product.name,
       brand_id: product.brand_id,
+      category_id: product.subcategories.categories.id,
       subcategory_id: product.subcategory_id,
       variety: product.variety || "",
       processing: product.processing || "",
@@ -194,30 +197,66 @@ export default function MasterProductsPage() {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    
+    // Validate required fields
+    if (!formData.name || !formData.name.trim()) {
+      alert("Product name is required");
+      return;
+    }
+    
+    if (!formData.brand_id) {
+      alert("Brand is required");
+      return;
+    }
+    
+    if (!formData.category_id) {
+      alert("Category is required");
+      return;
+    }
+    
+    if (!formData.subcategory_id) {
+      alert("Subcategory is required");
+      return;
+    }
+    
+    if (!formData.base_quantity || parseFloat(formData.base_quantity) <= 0) {
+      alert("Base quantity must be a positive number");
+      return;
+    }
+    
     setSaving(true);
 
     const data = {
-      name: formData.name,
+      name: formData.name.trim(),
       brand_id: formData.brand_id,
       subcategory_id: formData.subcategory_id,
-      variety: formData.variety || null,
-      processing: formData.processing || null,
+      variety: formData.variety?.trim() || null,
+      processing: formData.processing?.trim() || null,
       origin: formData.origin,
       base_unit: formData.base_unit,
-      base_quantity: formData.base_quantity ? parseFloat(formData.base_quantity) : null,
-      variant_label: formData.variant_label || null,
-      barcode: formData.barcode || null,
+      base_quantity: parseFloat(formData.base_quantity),
+      variant_label: formData.variant_label?.trim() || null,
+      barcode: formData.barcode?.trim() || null,
     };
 
-    if (editingProduct) {
-      await supabase.from("master_products").update(data).eq("id", editingProduct.id);
-    } else {
-      await supabase.from("master_products").insert(data);
-    }
+    try {
+      let error;
+      if (editingProduct) {
+        ({ error } = await supabase.from("master_products").update(data).eq("id", editingProduct.id));
+      } else {
+        ({ error } = await supabase.from("master_products").insert(data));
+      }
+      
+      if (error) throw error;
 
-    setSaving(false);
-    setIsModalOpen(false);
-    fetchData();
+      setIsModalOpen(false);
+      fetchData();
+    } catch (error: any) {
+      console.error("Error saving product:", error);
+      alert(`Failed to save product: ${error.message || "Unknown error"}`);
+    } finally {
+      setSaving(false);
+    }
   }
 
   async function handleDelete(id: string) {
@@ -238,9 +277,16 @@ export default function MasterProductsPage() {
   }
 
   const brandOptions = brands.map((b) => ({ value: b.id, label: b.name }));
-  const subcategoryOptions = subcategories.map((s) => ({
+  const categoryOptions = categories.map((c) => ({ value: c.id, label: c.name }));
+  
+  // Filter subcategories by selected category
+  const filteredSubcategoriesForForm = formData.category_id
+    ? subcategories.filter((s) => s.categories.id === formData.category_id)
+    : subcategories;
+    
+  const subcategoryOptions = filteredSubcategoriesForForm.map((s) => ({
     value: s.id,
-    label: `${s.categories.name} → ${s.name}`,
+    label: s.name,
   }));
 
   const canCreate = brands.length > 0 && subcategories.length > 0;
@@ -469,16 +515,18 @@ export default function MasterProductsPage() {
                 </Select>
               </div>
               <div className="space-y-2">
-                <Label htmlFor="subcategory_id">Subcategory *</Label>
+                <Label htmlFor="category_id">Category *</Label>
                 <Select
-                  value={formData.subcategory_id}
-                  onValueChange={(val) => setFormData({ ...formData, subcategory_id: val })}
+                  value={formData.category_id}
+                  onValueChange={(val) => {
+                    setFormData({ ...formData, category_id: val, subcategory_id: "" });
+                  }}
                 >
                   <SelectTrigger>
-                    <SelectValue placeholder="Select subcategory" />
+                    <SelectValue placeholder="Select category" />
                   </SelectTrigger>
                   <SelectContent>
-                    {subcategoryOptions.map((opt) => (
+                    {categoryOptions.map((opt) => (
                       <SelectItem key={opt.value} value={opt.value}>
                         {opt.label}
                       </SelectItem>
@@ -486,6 +534,30 @@ export default function MasterProductsPage() {
                   </SelectContent>
                 </Select>
               </div>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="subcategory_id">Subcategory *</Label>
+              <Select
+                value={formData.subcategory_id}
+                onValueChange={(val) => setFormData({ ...formData, subcategory_id: val })}
+                disabled={!formData.category_id}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder={formData.category_id ? "Select subcategory" : "Select a category first"} />
+                </SelectTrigger>
+                <SelectContent>
+                  {subcategoryOptions.map((opt) => (
+                    <SelectItem key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              {formData.category_id && subcategoryOptions.length === 0 && (
+                <p className="text-xs text-amber-600">
+                  No subcategories found for this category. Create one first.
+                </p>
+              )}
             </div>
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">

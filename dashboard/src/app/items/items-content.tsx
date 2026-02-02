@@ -70,7 +70,7 @@ type ScrapedItemWithRelations = {
 
 type MasterProductWithRelations = MasterProduct & {
   brands: { name: string };
-  subcategories: { name: string; categories: { name: string } };
+  subcategories: { name: string; categories: { id: string; name: string } };
 };
 
 export function ScrapedItemsContent() {
@@ -107,6 +107,9 @@ export function ScrapedItemsContent() {
   });
   const [saving, setSaving] = useState(false);
   const [masterProductSearch, setMasterProductSearch] = useState("");
+  const [masterProductCategoryFilter, setMasterProductCategoryFilter] = useState("");
+  const [formMasterProductSearch, setFormMasterProductSearch] = useState("");
+  const [formMasterProductCategoryFilter, setFormMasterProductCategoryFilter] = useState("");
 
   useEffect(() => {
     loadData();
@@ -160,7 +163,7 @@ export function ScrapedItemsContent() {
           .select(`
             *,
             brands (name),
-            subcategories (name, categories (name))
+            subcategories (name, categories (id, name))
           `)
           .order("name"),
       ]);
@@ -224,6 +227,8 @@ export function ScrapedItemsContent() {
       master_product_id: "none",
       conversion_factor: "1",
     });
+    setFormMasterProductSearch("");
+    setFormMasterProductCategoryFilter("");
     setIsModalOpen(true);
   }
 
@@ -240,6 +245,8 @@ export function ScrapedItemsContent() {
       master_product_id: item.master_product_id || "none",
       conversion_factor: item.conversion_factor?.toString() || "1",
     });
+    setFormMasterProductSearch("");
+    setFormMasterProductCategoryFilter("");
     setIsModalOpen(true);
   }
 
@@ -250,23 +257,49 @@ export function ScrapedItemsContent() {
       conversion_factor: item.conversion_factor?.toString() || "1",
     });
     setMasterProductSearch("");
+    setMasterProductCategoryFilter("");
     setIsLinkModalOpen(true);
   }
 
   async function handleSave() {
-    if (!formData.url || !formData.source_id) {
-      alert("URL and Source are required");
+    // Validate required fields
+    if (!formData.url || !formData.url.trim()) {
+      alert("URL is required");
+      return;
+    }
+    
+    if (!formData.source_id) {
+      alert("Source is required");
+      return;
+    }
+    
+    // Validate URL format
+    try {
+      new URL(formData.url);
+    } catch {
+      alert("Please enter a valid URL");
+      return;
+    }
+    
+    // Validate quantity fields
+    if (formData.quantity_amount && !formData.quantity_unit) {
+      alert("Quantity unit is required when quantity amount is provided");
+      return;
+    }
+    
+    if (formData.quantity_unit && !formData.quantity_amount) {
+      alert("Quantity amount is required when quantity unit is provided");
       return;
     }
 
     setSaving(true);
     try {
       const payload: any = {
-        url: formData.url,
-        raw_name: formData.raw_name || null,
-        barcode: formData.barcode || null,
+        url: formData.url.trim(),
+        raw_name: formData.raw_name?.trim() || null,
+        barcode: formData.barcode?.trim() || null,
         quantity_amount: formData.quantity_amount ? parseFloat(formData.quantity_amount) : null,
-        quantity_unit: formData.quantity_unit || null,
+        quantity_unit: formData.quantity_unit?.trim() || null,
         source_id: formData.source_id,
         is_active: formData.is_active,
         master_product_id: formData.master_product_id === "none" ? null : formData.master_product_id,
@@ -290,7 +323,7 @@ export function ScrapedItemsContent() {
       setIsModalOpen(false);
     } catch (error: any) {
       console.error("Error saving item:", error);
-      alert(error.message || "Failed to save item");
+      alert(`Failed to save item: ${error.message || "Unknown error"}`);
     } finally {
       setSaving(false);
     }
@@ -301,6 +334,13 @@ export function ScrapedItemsContent() {
       alert("Please select a master product");
       return;
     }
+    
+    // Validate conversion factor
+    const conversionFactor = parseFloat(linkFormData.conversion_factor);
+    if (isNaN(conversionFactor) || conversionFactor <= 0) {
+      alert("Conversion factor must be a positive number");
+      return;
+    }
 
     setSaving(true);
     try {
@@ -308,7 +348,7 @@ export function ScrapedItemsContent() {
         .from("scraped_items")
         .update({
           master_product_id: linkFormData.master_product_id,
-          conversion_factor: parseFloat(linkFormData.conversion_factor),
+          conversion_factor: conversionFactor,
         })
         .eq("id", linkingItem.id);
 
@@ -318,7 +358,7 @@ export function ScrapedItemsContent() {
       setIsLinkModalOpen(false);
     } catch (error: any) {
       console.error("Error linking item:", error);
-      alert(error.message || "Failed to link item");
+      alert(`Failed to link item: ${error.message || "Unknown error"}`);
     } finally {
       setSaving(false);
     }
@@ -365,12 +405,51 @@ export function ScrapedItemsContent() {
     }
   }
 
-  const filteredMasterProducts = masterProductSearch
-    ? masterProducts.filter((mp) =>
-        mp.name.toLowerCase().includes(masterProductSearch.toLowerCase()) ||
-        mp.brands.name.toLowerCase().includes(masterProductSearch.toLowerCase())
-      )
-    : masterProducts;
+  const filteredMasterProducts = masterProducts.filter((mp) => {
+    if (masterProductSearch) {
+      const searchLower = masterProductSearch.toLowerCase();
+      const matchesSearch = 
+        mp.name.toLowerCase().includes(searchLower) ||
+        mp.brands.name.toLowerCase().includes(searchLower) ||
+        mp.subcategories.name.toLowerCase().includes(searchLower) ||
+        mp.subcategories.categories.name.toLowerCase().includes(searchLower);
+      if (!matchesSearch) return false;
+    }
+    
+    if (masterProductCategoryFilter) {
+      return mp.subcategories.categories.id === masterProductCategoryFilter;
+    }
+    
+    return true;
+  });
+
+  // Extract unique categories from master products
+  const masterProductCategories = Array.from(
+    new Set(masterProducts.map((mp) => mp.subcategories.categories.id))
+  ).map((id) => {
+    const mp = masterProducts.find((p) => p.subcategories.categories.id === id);
+    return mp ? { id, name: mp.subcategories.categories.name } : null;
+  }).filter(Boolean) as { id: string; name: string }[];
+  masterProductCategories.sort((a, b) => a.name.localeCompare(b.name));
+
+  // Filtered master products for the form dropdown
+  const filteredFormMasterProducts = masterProducts.filter((mp) => {
+    if (formMasterProductSearch) {
+      const searchLower = formMasterProductSearch.toLowerCase();
+      const matchesSearch = 
+        mp.name.toLowerCase().includes(searchLower) ||
+        mp.brands.name.toLowerCase().includes(searchLower) ||
+        mp.subcategories.name.toLowerCase().includes(searchLower) ||
+        mp.subcategories.categories.name.toLowerCase().includes(searchLower);
+      if (!matchesSearch) return false;
+    }
+    
+    if (formMasterProductCategoryFilter) {
+      return mp.subcategories.categories.id === formMasterProductCategoryFilter;
+    }
+    
+    return true;
+  });
 
   const linkedCount = items.filter((item) => item.master_product_id).length;
   const unlinkedCount = items.filter((item) => !item.master_product_id).length;
@@ -504,8 +583,22 @@ export function ScrapedItemsContent() {
                         {item.master_products ? (
                           <div className="space-y-1">
                             <div className="font-medium text-sm">{item.master_products.name}</div>
+                            <div className="text-xs text-muted-foreground space-y-0.5">
+                              <div>Brand: {masterProducts.find(mp => mp.id === item.master_product_id)?.brands.name || "—"}</div>
+                              <div>
+                                {masterProducts.find(mp => mp.id === item.master_product_id)?.subcategories.categories.name} → {" "}
+                                {masterProducts.find(mp => mp.id === item.master_product_id)?.subcategories.name}
+                              </div>
+                              <div>Base: {item.master_products.base_quantity} {item.master_products.base_unit}</div>
+                              <div className="flex items-center gap-1">
+                                Origin:
+                                <Badge variant={item.master_products.origin === "local" ? "default" : "secondary"} className="text-[10px] py-0 h-4">
+                                  {item.master_products.origin === "local" ? "Local" : "Foreign"}
+                                </Badge>
+                              </div>
+                            </div>
                             {item.conversion_factor && item.conversion_factor !== 1 && (
-                              <div className="text-xs text-muted-foreground">
+                              <div className="text-xs text-amber-600 font-medium">
                                 ×{item.conversion_factor} conversion
                               </div>
                             )}
@@ -690,6 +783,35 @@ export function ScrapedItemsContent() {
             </div>
             <div>
               <Label htmlFor="master_product">Master Product (Optional)</Label>
+              {formData.master_product_id !== "none" && (
+                <>
+                  <div className="mb-2">
+                    <SearchInput
+                      value={formMasterProductSearch}
+                      onSearch={setFormMasterProductSearch}
+                      placeholder="Search master products..."
+                    />
+                  </div>
+                  <div className="mb-2">
+                    <Select
+                      value={formMasterProductCategoryFilter}
+                      onValueChange={setFormMasterProductCategoryFilter}
+                    >
+                      <SelectTrigger>
+                        <SelectValue placeholder="All Categories" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="">All Categories</SelectItem>
+                        {masterProductCategories.map((cat) => (
+                          <SelectItem key={cat.id} value={cat.id}>
+                            {cat.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </>
+              )}
               <Select
                 value={formData.master_product_id}
                 onValueChange={(value) => setFormData({ ...formData, master_product_id: value })}
@@ -697,7 +819,7 @@ export function ScrapedItemsContent() {
                 <SelectTrigger id="master_product">
                   <SelectValue placeholder="Select master product" />
                 </SelectTrigger>
-                <SelectContent>
+                <SelectContent className="max-h-75">
                   <SelectItem value="none">None (unlinked)</SelectItem>
                   {filteredMasterProducts.map((mp) => (
                     <SelectItem key={mp.id} value={mp.id}>
@@ -708,12 +830,18 @@ export function ScrapedItemsContent() {
                           {mp.variety && ` • ${mp.variety}`}
                           {mp.processing && ` • ${mp.processing}`}
                           {` • ${mp.base_quantity} ${mp.base_unit}`}
+                          {` • ${mp.origin === "local" ? "🇧🇩 Local" : "🌍 Foreign"}`}
                         </div>
                       </div>
                     </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
+              {formData.master_product_id !== "none" && filteredFormMasterProducts.length === 0 && (
+                <p className="text-xs text-amber-600 mt-1">
+                  No products match your search. Try adjusting filters.
+                </p>
+              )}
             </div>
             {formData.master_product_id !== "none" && (
               <div>
@@ -772,11 +900,30 @@ export function ScrapedItemsContent() {
                 <SearchInput
                   value={masterProductSearch}
                   onSearch={setMasterProductSearch}
-                  placeholder="Search by name or brand..."
+                  placeholder="Search by name, brand, or category..."
                 />
               </div>
               <div>
-                <Label htmlFor="link_master_product">Master Product *</Label>
+                <Label htmlFor="master_product_category">Filter by Category</Label>
+                <Select
+                  value={masterProductCategoryFilter}
+                  onValueChange={setMasterProductCategoryFilter}
+                >
+                  <SelectTrigger id="master_product_category">
+                    <SelectValue placeholder="All Categories" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="">All Categories</SelectItem>
+                    {masterProductCategories.map((cat) => (
+                      <SelectItem key={cat.id} value={cat.id}>
+                        {cat.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div>
+                <Label htmlFor="link_master_product">Master Product * ({filteredMasterProducts.length} available)</Label>
                 <Select
                   value={linkFormData.master_product_id}
                   onValueChange={(value) =>
@@ -786,16 +933,20 @@ export function ScrapedItemsContent() {
                   <SelectTrigger id="link_master_product">
                     <SelectValue placeholder="Select master product" />
                   </SelectTrigger>
-                  <SelectContent>
+                  <SelectContent className="max-h-75">
                     {filteredMasterProducts.map((mp) => (
                       <SelectItem key={mp.id} value={mp.id}>
-                        <div>
-                          <div>{mp.name}</div>
+                        <div className="py-1">
+                          <div className="font-medium">{mp.name}</div>
+                          <div className="text-xs text-muted-foreground mt-0.5">
+                            {mp.brands.name} • {mp.subcategories.categories.name} → {mp.subcategories.name}
+                          </div>
                           <div className="text-xs text-muted-foreground">
                             {mp.brands.name}
                             {mp.variety && ` • ${mp.variety}`}
                             {mp.processing && ` • ${mp.processing}`}
                             {` • ${mp.base_quantity} ${mp.base_unit}`}
+                            {` • ${mp.origin === "local" ? "🇧🇩 Local" : "🌍 Foreign"}`}
                           </div>
                         </div>
                       </SelectItem>
@@ -803,6 +954,44 @@ export function ScrapedItemsContent() {
                   </SelectContent>
                 </Select>
               </div>
+              {linkFormData.master_product_id && (
+                <div className="p-3 bg-primary/5 border border-primary/20 rounded-lg">
+                  <div className="text-sm font-medium text-primary mb-2">Selected Master Product:</div>
+                  {(() => {
+                    const selected = masterProducts.find((mp) => mp.id === linkFormData.master_product_id);
+                    return selected ? (
+                      <div className="space-y-1 text-sm">
+                        <div><span className="font-medium">{selected.name}</span></div>
+                        <div className="text-muted-foreground">
+                          <span className="font-medium">Brand:</span> {selected.brands.name}
+                        </div>
+                        <div className="text-muted-foreground">
+                          <span className="font-medium">Category:</span> {selected.subcategories.categories.name} → {selected.subcategories.name}
+                        </div>
+                        <div className="text-muted-foreground">
+                          <span className="font-medium">Base Unit:</span> {selected.base_quantity} {selected.base_unit}
+                        </div>
+                        <div className="text-muted-foreground">
+                          <span className="font-medium">Origin:</span>{" "}
+                          <Badge variant={selected.origin === "local" ? "default" : "secondary"} className="text-xs">
+                            {selected.origin === "local" ? "Local" : "Foreign"}
+                          </Badge>
+                        </div>
+                        {selected.variety && (
+                          <div className="text-muted-foreground">
+                            <span className="font-medium">Variety:</span> {selected.variety}
+                          </div>
+                        )}
+                        {selected.processing && (
+                          <div className="text-muted-foreground">
+                            <span className="font-medium">Processing:</span> {selected.processing}
+                          </div>
+                        )}
+                      </div>
+                    ) : null;
+                  })()}
+                </div>
+              )}
               <div>
                 <Label htmlFor="link_conversion_factor">Conversion Factor</Label>
                 <Input
