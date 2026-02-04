@@ -291,13 +291,8 @@ export function ScrapedItemsContent() {
     setAiResult(null);
 
     try {
-      // Call AI agent directly from browser (no server-side proxy)
-      const agentUrl = process.env.NEXT_PUBLIC_AI_AGENT_URL || "http://localhost:8000";
-      
-      console.log(`[AI Agent] Calling directly: ${agentUrl}/process`);
-      console.log(`[AI Agent] Mode: ${aiFormData.test_mode ? "TEST" : "PRODUCTION"}`);
-      
-      const response = await fetch(`${agentUrl}/process`, {
+      // Call through API route (required for HTTPS sites to access HTTP backend)
+      const response = await fetch("/api/ai-create-item", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -305,8 +300,6 @@ export function ScrapedItemsContent() {
           raw_name: aiFormData.raw_name || undefined,
           test_mode: aiFormData.test_mode,
         }),
-        // 90 second timeout for scraping + AI processing
-        signal: AbortSignal.timeout(90000),
       });
 
       const data = await response.json();
@@ -323,16 +316,7 @@ export function ScrapedItemsContent() {
       }
     } catch (error: any) {
       console.error("AI processing error:", error);
-      
-      // Better error messages
-      let errorMsg = error.message;
-      if (error.name === "AbortError") {
-        errorMsg = "Request timeout - AI processing took too long (>90s)";
-      } else if (error.message.includes("Failed to fetch")) {
-        errorMsg = "Cannot connect to AI agent. Make sure it's running and accessible.";
-      }
-      
-      alert(`Error: ${errorMsg}`);
+      alert(`Error: ${error.message}`);
     } finally {
       setAiProcessing(false);
     }

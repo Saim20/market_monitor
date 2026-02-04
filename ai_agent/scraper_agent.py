@@ -206,6 +206,8 @@ BRAND DETECTION RULES (CRITICAL):
 - Only use "Unbranded" if there is absolutely NO brand name visible
 - If the brand is not in the existing list, suggest the new brand name
 - For household items/electronics, the first word is almost always the brand
+- Avoid generic terms as brands (e.g., "Deshi", "Quality", "Best").
+- Fresh is the name of a brand, but it is not related to groceries being "fresh"
 
 CATEGORY RULES:
 - For household items (mosquito bat, cleaning supplies): suggest "Household" or "Home & Living"
