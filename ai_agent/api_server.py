@@ -152,6 +152,13 @@ if __name__ == '__main__':
     
     # Run server
     port = int(os.environ.get('AI_AGENT_PORT', 8000))
-    logger.info(f"Starting AI Agent API server on port {port}")
+    host = os.environ.get('AI_AGENT_HOST', '::')  # '::' binds to both IPv4 and IPv6
+    
+    logger.info(f"Starting AI Agent API server on {host}:{port}")
+    logger.info(f"  IPv4: http://0.0.0.0:{port}")
+    logger.info(f"  IPv6: http://[::]:{port}")
     logger.info("Dashboard can connect to: http://localhost:8000")
-    app.run(host='0.0.0.0', port=port, debug=True)
+    
+    # Use '::' to bind to all interfaces (both IPv4 and IPv6)
+    # This enables dual-stack mode
+    app.run(host=host, port=port, debug=True)

@@ -78,7 +78,7 @@ type BaseUnitType = "kg" | "L" | "pcs" | "dozen" | "unit";
 export function ScrapedItemsContent() {
   const searchParams = useSearchParams();
   const highlightId = searchParams.get("id");
-  
+
   const [items, setItems] = useState<ScrapedItemWithRelations[]>([]);
   const [filteredItems, setFilteredItems] = useState<ScrapedItemWithRelations[]>([]);
   const [sources, setSources] = useState<Source[]>([]);
@@ -308,7 +308,7 @@ export function ScrapedItemsContent() {
       }
 
       setAiResult(data.data);
-      
+
       // If not in test mode and successful, reload items
       if (!aiFormData.test_mode) {
         await loadData();
@@ -327,12 +327,12 @@ export function ScrapedItemsContent() {
       alert("URL is required");
       return;
     }
-    
+
     if (!formData.source_id) {
       alert("Source is required");
       return;
     }
-    
+
     // Validate URL format
     try {
       new URL(formData.url);
@@ -340,13 +340,13 @@ export function ScrapedItemsContent() {
       alert("Please enter a valid URL");
       return;
     }
-    
+
     // Validate quantity fields
     if (formData.quantity_amount && !formData.quantity_unit) {
       alert("Quantity unit is required when quantity amount is provided");
       return;
     }
-    
+
     if (formData.quantity_unit && !formData.quantity_amount) {
       alert("Quantity amount is required when quantity unit is provided");
       return;
@@ -394,7 +394,7 @@ export function ScrapedItemsContent() {
       alert("Please select a master product");
       return;
     }
-    
+
     // Validate conversion factor
     const conversionFactor = parseFloat(linkFormData.conversion_factor);
     if (isNaN(conversionFactor) || conversionFactor <= 0) {
@@ -468,18 +468,18 @@ export function ScrapedItemsContent() {
   const filteredMasterProducts = masterProducts.filter((mp) => {
     if (masterProductSearch) {
       const searchLower = masterProductSearch.toLowerCase();
-      const matchesSearch = 
+      const matchesSearch =
         mp.name.toLowerCase().includes(searchLower) ||
         mp.brands.name.toLowerCase().includes(searchLower) ||
         mp.subcategories.name.toLowerCase().includes(searchLower) ||
         mp.subcategories.categories.name.toLowerCase().includes(searchLower);
       if (!matchesSearch) return false;
     }
-    
+
     if (masterProductCategoryFilter && masterProductCategoryFilter !== "all") {
       return mp.subcategories.categories.id === masterProductCategoryFilter;
     }
-    
+
     return true;
   });
 
@@ -496,18 +496,18 @@ export function ScrapedItemsContent() {
   const filteredFormMasterProducts = masterProducts.filter((mp) => {
     if (formMasterProductSearch) {
       const searchLower = formMasterProductSearch.toLowerCase();
-      const matchesSearch = 
+      const matchesSearch =
         mp.name.toLowerCase().includes(searchLower) ||
         mp.brands.name.toLowerCase().includes(searchLower) ||
         mp.subcategories.name.toLowerCase().includes(searchLower) ||
         mp.subcategories.categories.name.toLowerCase().includes(searchLower);
       if (!matchesSearch) return false;
     }
-    
+
     if (formMasterProductCategoryFilter && formMasterProductCategoryFilter !== "all") {
       return mp.subcategories.categories.id === formMasterProductCategoryFilter;
     }
-    
+
     return true;
   });
 
@@ -538,9 +538,9 @@ export function ScrapedItemsContent() {
           </p>
         </div>
         <div className="flex gap-2">
-          <Button onClick={openAiModal} variant="outline" className="bg-gradient-to-r from-purple-500 to-blue-500 text-white border-0 hover:opacity-90">
+          <Button onClick={openAiModal} variant="outline">
             <Tag className="h-4 w-4 mr-2" />
-            🤖 AI Create
+            AI Create
           </Button>
           <Button onClick={openCreateModal}>
             <Plus className="h-4 w-4 mr-2" />
@@ -1108,12 +1108,12 @@ export function ScrapedItemsContent() {
       <Dialog open={isAiModalOpen} onOpenChange={setIsAiModalOpen}>
         <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>🤖 AI Create Scraped Item</DialogTitle>
+            <DialogTitle>AI Create Scraped Item</DialogTitle>
             <p className="text-sm text-muted-foreground">
               Paste a product URL and let AI extract data, analyze, and link to master products automatically.
             </p>
           </DialogHeader>
-          
+
           <div className="space-y-4">
             {/* URL Input */}
             <div>
@@ -1162,8 +1162,8 @@ export function ScrapedItemsContent() {
             </div>
 
             {/* Process Button */}
-            <Button 
-              onClick={handleAiProcess} 
+            <Button
+              onClick={handleAiProcess}
               disabled={aiProcessing || !aiFormData.url}
               className="w-full"
             >
@@ -1260,7 +1260,7 @@ export function ScrapedItemsContent() {
                 {/* Action Buttons */}
                 {aiResult.test_mode && (
                   <div className="pt-4 border-t">
-                    <Button 
+                    <Button
                       onClick={() => {
                         setAiFormData({ ...aiFormData, test_mode: false });
                         handleAiProcess();

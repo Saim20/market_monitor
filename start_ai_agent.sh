@@ -32,11 +32,18 @@ fi
 
 # Set default port if not specified
 export AI_AGENT_PORT=${AI_AGENT_PORT:-8000}
+export AI_AGENT_HOST=${AI_AGENT_HOST:-"::"}
 
 echo ""
-echo "✅ Starting server on http://localhost:$AI_AGENT_PORT"
+echo "✅ Starting server on dual-stack (IPv4 + IPv6)"
+echo "   IPv4 access: http://0.0.0.0:$AI_AGENT_PORT"
+echo "   IPv6 access: http://[::]:$AI_AGENT_PORT"
 echo "   Dashboard API endpoint: http://localhost:$AI_AGENT_PORT/process"
 echo "   Health check: http://localhost:$AI_AGENT_PORT/health"
+echo ""
+echo "   🌐 Access from remote IPv6:"
+echo "      1. Get your IPv6 address: ip -6 addr show"
+echo "      2. Use: http://[your-ipv6-address]:$AI_AGENT_PORT"
 echo ""
 echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
 echo ""
