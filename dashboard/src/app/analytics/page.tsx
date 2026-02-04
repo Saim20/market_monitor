@@ -27,8 +27,43 @@ import {
   ResponsiveContainer,
   BarChart,
   Bar,
+  Cell,
   Legend,
 } from "recharts";
+
+// Consistent color mapping for sources across all charts
+const SOURCE_COLORS: Record<string, string> = {
+  "Chaldal": "hsl(200, 70%, 50%)",
+  "Shwapno": "hsl(340, 70%, 50%)",
+  "Meena Bazar": "hsl(150, 70%, 50%)",
+  "Khaas Food": "hsl(30, 70%, 50%)",
+  "Swapno": "hsl(270, 70%, 50%)",
+};
+
+function getSourceColor(sourceName: string, index: number): string {
+  return SOURCE_COLORS[sourceName] || `hsl(${index * 137.5}, 70%, 50%)`;
+}
+
+// Utility function to calculate normalized price (price per base unit)
+function calculateNormalizedPrice(price: number, conversionFactor: number | null): number {
+  return conversionFactor && conversionFactor > 0 ? price / conversionFactor : price;
+}
+
+// Utility function to calculate average discount percentage
+function calculateAvgDiscount(items: Array<{latest_price: number | null, latest_mrp: number | null}>): number {
+  const discountedItems = items.filter(item => 
+    item.latest_price !== null && 
+    item.latest_mrp !== null && 
+    item.latest_price < item.latest_mrp
+  );
+  if (discountedItems.length === 0) return 0;
+  
+  return discountedItems.reduce((sum, item) => {
+    const mrp = item.latest_mrp!;
+    const price = item.latest_price!;
+    return sum + ((mrp - price) / mrp * 100);
+  }, 0) / discountedItems.length;
+}
 
 type MasterProductOption = {
   id: string;
@@ -112,11 +147,12 @@ export default function AnalyticsPage() {
   } | null>(null);
   const [timeRange, setTimeRange] = useState<"7d" | "30d" | "90d" | "all">("30d");
   const [priceMovers, setPriceMovers] = useState<PriceMover[]>([]);
-  const [sourceComparison, setSourceComparison] = useState<SourceComparison[]>([]);
   const [categories, setCategories] = useState<{ id: string; name: string }[]>([]);
   const [selectedCategory, setSelectedCategory] = useState<string>("all");
   const [brands, setBrands] = useState<{ id: string; name: string }[]>([]);
   const [selectedBrand, setSelectedBrand] = useState<string>("all");
+  const [brandedSourceComparison, setBrandedSourceComparison] = useState<SourceComparison[]>([]);
+  const [unbrandedSourceComparison, setUnbrandedSourceComparison] = useState<SourceComparison[]>([]);
 
   useEffect(() => {
     fetchInitialData();
@@ -142,64 +178,48 @@ export default function AnalyticsPage() {
   async function fetchInitialData() {
     setLoading(true);
 
-    // Fetch categories for filter
-    const { data: categoriesData } = await supabase
-      .from("categories")
-      .select("id, name")
-      .order("name");
-    setCategories(categoriesData || []);
-
-    // Fetch brands for filter
-    const { data: brandsData } = await supabase
-      .from("brands")
-      .select("id, name")
-      .order("name");
-    setBrands(brandsData || []);
-
-    // Fetch master products for dropdown
-    const { data: masterProductsData } = await supabase
-      .from("master_products")
-      .select(`
+    // Fetch all initial data in parallel for better performance
+    const [categoriesRes, brandsRes, masterProductsRes, scrapedItemsRes] = await Promise.all([
+      supabase.from("categories").select("id, name").order("name"),
+      supabase.from("brands").select("id, name").order("name"),
+      supabase.from("master_products").select(`
         id,
         name,
         base_unit,
         base_quantity,
         variety,
         processing,
-        brands(id, name),
-        subcategories(name, categories(id, name))
-      `)
-      .order("name");
-
-    // Fetch scraped items for dropdown
-    const { data: scrapedItemsData } = await supabase
-      .from("scraped_items")
-      .select(`
+        brands!inner(id, name),
+        subcategories!inner(name, categories!inner(id, name))
+      `).order("name"),
+      supabase.from("scraped_items").select(`
         id,
         raw_name,
         master_product_id,
-        sources(name)
-      `)
-      .eq("is_active", true)
-      .order("raw_name");
+        sources!inner(name)
+      `).eq("is_active", true).order("raw_name"),
+    ]);
 
-    const formattedMasterProducts: MasterProductOption[] = (masterProductsData || []).map((mp: any) => ({
+    setCategories(categoriesRes.data || []);
+    setBrands(brandsRes.data || []);
+
+    const formattedMasterProducts: MasterProductOption[] = (masterProductsRes.data || []).map((mp: any) => ({
       id: mp.id,
-      label: `${mp.brands.name} - ${mp.name}`,
-      subcategory_name: mp.subcategories.name,
-      category_name: mp.subcategories.categories.name,
-      brand_name: mp.brands.name,
+      label: `${mp.brands?.name || 'Unknown'} - ${mp.name}`,
+      subcategory_name: mp.subcategories?.name || 'Unknown',
+      category_name: mp.subcategories?.categories?.name || 'Unknown',
+      brand_name: mp.brands?.name || 'Unknown',
       base_unit: mp.base_unit || 'unit',
       variety: mp.variety,
       processing: mp.processing,
       base_quantity: mp.base_quantity,
     }));
 
-    const formattedScrapedItems: ScrapedItemOption[] = (scrapedItemsData || []).map((item: any) => ({
+    const formattedScrapedItems: ScrapedItemOption[] = (scrapedItemsRes.data || []).map((item: any) => ({
       id: item.id,
-      label: `${item.raw_name || "Unnamed"} (${item.sources.name})`,
+      label: `${item.raw_name || "Unnamed"} (${item.sources?.name || 'Unknown'})`,
       master_product_id: item.master_product_id,
-      source_name: item.sources.name,
+      source_name: item.sources?.name || 'Unknown',
     }));
 
     setMasterProducts(formattedMasterProducts);
@@ -213,48 +233,35 @@ export default function AnalyticsPage() {
     const thirtyDaysAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
     const sixtyDaysAgo = new Date(now.getTime() - 60 * 24 * 60 * 60 * 1000);
 
-    // Get recent prices with category info via scraped_items and master_products
-    const { data: recentPrices } = await supabase
+    // Fetch both old and recent prices in a single query for better performance
+    const { data: allPrices } = await supabase
       .from("price_history")
       .select(`
         mrp,
-        scraped_items(
-          master_products(
-            subcategories(categories(id, name))
-          )
-        )
-      `)
-      .gte("scraped_at", thirtyDaysAgo.toISOString())
-      .not("mrp", "is", null);
-
-    const { data: oldPrices } = await supabase
-      .from("price_history")
-      .select(`
-        mrp,
-        scraped_items(
-          master_products(
-            subcategories(categories(id, name))
+        scraped_at,
+        scraped_items!inner(
+          master_products!inner(
+            subcategories!inner(
+              categories!inner(id, name)
+            )
           )
         )
       `)
       .gte("scraped_at", sixtyDaysAgo.toISOString())
-      .lt("scraped_at", thirtyDaysAgo.toISOString())
       .not("mrp", "is", null);
 
     const recentByCategory: Record<string, number[]> = {};
     const oldByCategory: Record<string, number[]> = {};
 
-    (recentPrices || []).forEach((entry: any) => {
+    (allPrices || []).forEach((entry: any) => {
       const catName = entry.scraped_items?.master_products?.subcategories?.categories?.name;
-      if (catName && entry.mrp) {
+      if (!catName || !entry.mrp) return;
+
+      const scrapedAt = new Date(entry.scraped_at);
+      if (scrapedAt >= thirtyDaysAgo) {
         if (!recentByCategory[catName]) recentByCategory[catName] = [];
         recentByCategory[catName].push(entry.mrp);
-      }
-    });
-
-    (oldPrices || []).forEach((entry: any) => {
-      const catName = entry.scraped_items?.master_products?.subcategories?.categories?.name;
-      if (catName && entry.mrp) {
+      } else {
         if (!oldByCategory[catName]) oldByCategory[catName] = [];
         oldByCategory[catName].push(entry.mrp);
       }
@@ -353,7 +360,7 @@ export default function AnalyticsPage() {
         latest_mrp,
         latest_scraped_at,
         conversion_factor,
-        sources(name)
+        sources!inner(name)
       `)
       .eq("master_product_id", masterProductId)
       .eq("is_active", true)
@@ -361,17 +368,13 @@ export default function AnalyticsPage() {
       .not("conversion_factor", "is", null);
 
     const formatted: CrossSourcePrice[] = (currentPrices || []).map((item: any) => {
-      // Calculate normalized price (price per base unit) for fair comparison
-      // E.g., if item is ৳50 for 500gm (conversion_factor=0.5), normalized = ৳50/0.5 = ৳100/kg
-      const normalized_price = item.conversion_factor > 0 
-        ? item.latest_price / item.conversion_factor 
-        : item.latest_price;
+      const normalized_price = calculateNormalizedPrice(item.latest_price, item.conversion_factor);
       
       return {
-        source_name: item.sources.name,
+        source_name: item.sources?.name || 'Unknown',
         price: item.latest_price,
         mrp: item.latest_mrp,
-        normalized_price: normalized_price,
+        normalized_price,
         is_on_sale: item.latest_price < item.latest_mrp,
         scraped_at: item.latest_scraped_at,
         scraped_item_id: item.id,
@@ -379,24 +382,23 @@ export default function AnalyticsPage() {
     });
     setCrossSourcePrices(formatted);
 
-    // Get historical price data for all linked scraped items
-    const { data: scrapedItems } = await supabase
-      .from("scraped_items")
-      .select("id, sources(name)")
-      .eq("master_product_id", masterProductId)
-      .eq("is_active", true);
-
-    if (!scrapedItems || scrapedItems.length === 0) {
-      setCrossSourceHistory([]);
-      setPriceLoading(false);
-      return;
-    }
-
-    const itemIds = scrapedItems.map((item: any) => item.id);
+    // Get historical price data with source names in single query
     let historyQuery = supabase
       .from("price_history")
-      .select("price, mrp, normalized_price, scraped_at, scraped_item_id")
-      .in("scraped_item_id", itemIds)
+      .select(`
+        price, 
+        mrp, 
+        normalized_price, 
+        scraped_at,
+        scraped_items!inner(
+          id,
+          master_product_id,
+          is_active,
+          sources!inner(name)
+        )
+      `)
+      .eq("scraped_items.master_product_id", masterProductId)
+      .eq("scraped_items.is_active", true)
       .order("scraped_at", { ascending: true });
 
     if (timeRange !== "all") {
@@ -408,16 +410,12 @@ export default function AnalyticsPage() {
 
     const { data: historyData } = await historyQuery;
 
-    const itemIdToSource = new Map(
-      scrapedItems.map((item: any) => [item.id, item.sources.name])
-    );
-
     // Use normalized_price from database for fair comparison across different package sizes
     const history: PriceEntry[] = (historyData || []).map((entry: any) => ({
       date: formatDate(entry.scraped_at),
       price: entry.normalized_price || entry.price,  // Use normalized price if available
       mrp: entry.mrp || 0,
-      source: itemIdToSource.get(entry.scraped_item_id) || "Unknown",
+      source: entry.scraped_items?.sources?.name || "Unknown",
     }));
 
     setCrossSourceHistory(history);
@@ -430,78 +428,95 @@ export default function AnalyticsPage() {
     const startDate = new Date(now.getTime() - days * 24 * 60 * 60 * 1000);
     const midDate = new Date(now.getTime() - (days / 2) * 24 * 60 * 60 * 1000);
 
-    // Get master products with linked scraped items
-    let mpQuery = supabase
-      .from("master_products")
+    // Get all price history data with master product info in single query
+    let historyQuery = supabase
+      .from("price_history")
       .select(`
-        id,
-        name,
-        brands(name),
-        subcategories(name, categories(name))
-      `);
+        mrp,
+        scraped_at,
+        scraped_items!inner(
+          master_product_id,
+          is_active,
+          master_products!inner(
+            id,
+            name,
+            brands!inner(id, name),
+            subcategories!inner(
+              name,
+              categories!inner(id, name)
+            )
+          )
+        )
+      `)
+      .gte("scraped_at", startDate.toISOString())
+      .not("mrp", "is", null)
+      .eq("scraped_items.is_active", true);
 
-    if (selectedCategory !== "all") {
-      mpQuery = mpQuery.eq("subcategories.categories.id", selectedCategory);
-    }
-    if (selectedBrand !== "all") {
-      mpQuery = mpQuery.eq("brands.id", selectedBrand);
-    }
+    const { data: allPrices } = await historyQuery;
 
-    const { data: masterProductsData } = await mpQuery;
-
-    if (!masterProductsData || masterProductsData.length === 0) {
+    if (!allPrices || allPrices.length === 0) {
       setPriceMovers([]);
       return;
     }
 
+    // Group prices by master product
+    const pricesByProduct = new Map<string, {
+      masterProduct: any;
+      oldPrices: number[];
+      newPrices: number[];
+      sourceCount: Set<string>;
+    }>();
+
+    allPrices.forEach((entry: any) => {
+      const mp = entry.scraped_items?.master_products;
+      if (!mp) return;
+
+      // Apply filters
+      if (selectedCategory !== "all" && mp.subcategories?.categories?.id !== selectedCategory) return;
+      if (selectedBrand !== "all" && mp.brands?.id !== selectedBrand) return;
+
+      const mpId = mp.id;
+      if (!pricesByProduct.has(mpId)) {
+        pricesByProduct.set(mpId, {
+          masterProduct: mp,
+          oldPrices: [],
+          newPrices: [],
+          sourceCount: new Set(),
+        });
+      }
+
+      const product = pricesByProduct.get(mpId)!;
+      const scrapedAt = new Date(entry.scraped_at);
+      
+      if (scrapedAt < new Date(midDate)) {
+        product.oldPrices.push(entry.mrp);
+      } else {
+        product.newPrices.push(entry.mrp);
+      }
+      
+      product.sourceCount.add(entry.scraped_items.master_product_id);
+    });
+
+    // Calculate movers
     const movers: PriceMover[] = [];
-
-    for (const mp of masterProductsData) {
-      // Get scraped items for this master product
-      const { data: scrapedItems } = await supabase
-        .from("scraped_items")
-        .select("id")
-        .eq("master_product_id", mp.id)
-        .eq("is_active", true);
-
-      if (!scrapedItems || scrapedItems.length === 0) continue;
-
-      const itemIds = scrapedItems.map((item: any) => item.id);
-
-      // Get old prices (first half of period)
-      const { data: oldPrices } = await supabase
-        .from("price_history")
-        .select("mrp")
-        .in("scraped_item_id", itemIds)
-        .gte("scraped_at", startDate.toISOString())
-        .lt("scraped_at", midDate.toISOString())
-        .not("mrp", "is", null);
-
-      // Get new prices (second half of period)
-      const { data: newPrices } = await supabase
-        .from("price_history")
-        .select("mrp")
-        .in("scraped_item_id", itemIds)
-        .gte("scraped_at", midDate.toISOString())
-        .not("mrp", "is", null);
-
-      if (oldPrices && oldPrices.length > 0 && newPrices && newPrices.length > 0) {
-        const oldAvg = oldPrices.reduce((sum, p) => sum + p.mrp, 0) / oldPrices.length;
-        const newAvg = newPrices.reduce((sum, p) => sum + p.mrp, 0) / newPrices.length;
+    pricesByProduct.forEach((product) => {
+      if (product.oldPrices.length > 0 && product.newPrices.length > 0) {
+        const oldAvg = product.oldPrices.reduce((sum, p) => sum + p, 0) / product.oldPrices.length;
+        const newAvg = product.newPrices.reduce((sum, p) => sum + p, 0) / product.newPrices.length;
         const changePercent = ((newAvg - oldAvg) / oldAvg) * 100;
 
         movers.push({
-          master_product_id: mp.id,
-          product_name: mp.name,
-          brand_name: mp.brands.name,
-          category_name: mp.subcategories.categories.name,
+          master_product_id: product.masterProduct.id,
+          product_name: product.masterProduct.name,
+          brand_name: product.masterProduct.brands?.name || 'Unknown',
+          category_name: product.masterProduct.subcategories?.categories?.name || 'Unknown',
           old_price: oldAvg,
           new_price: newAvg,
           change_percent: changePercent,
-          source_count: itemIds.length,
+          source_count: product.sourceCount.size,
         });
       }
-    }
+    });
 
     // Sort by absolute change percent
     movers.sort((a, b) => Math.abs(b.change_percent) - Math.abs(a.change_percent));
@@ -509,78 +524,101 @@ export default function AnalyticsPage() {
   }
 
   async function fetchSourceComparison() {
-    // Get all sources
-    const { data: sources } = await supabase
-      .from("sources")
-      .select("id, name")
-      .order("name");
+    // Get "Unbranded" brand ID first
+    const { data: unbrandedBrand } = await supabase
+      .from("brands")
+      .select("id")
+      .eq("name", "Unbranded")
+      .single();
 
-    if (!sources) {
-      setSourceComparison([]);
+    // Fetch all items with source and master product info in single query
+    const { data: allItems } = await supabase
+      .from("scraped_items")
+      .select(`
+        latest_price,
+        latest_mrp,
+        conversion_factor,
+        sources!inner(id, name),
+        master_products!inner(
+          brand_id,
+          subcategories(categories(id))
+        )
+      `)
+      .eq("is_active", true)
+      .not("latest_price", "is", null)
+      .not("master_product_id", "is", null)
+      .not("conversion_factor", "is", null);
+
+    if (!allItems || allItems.length === 0) {
+      setBrandedSourceComparison([]);
+      setUnbrandedSourceComparison([]);
       return;
     }
 
-    const comparisons: SourceComparison[] = [];
+    // Group by source and brand type
+    const sourceStats = new Map<string, {
+      brandedItems: Array<any>;
+      unbrandedItems: Array<any>;
+    }>();
 
-    for (const source of sources) {
-      let query = supabase
-        .from("scraped_items")
-        .select(`
-          latest_price,
-          latest_mrp,
-          conversion_factor,
-          master_products(
-            subcategories(categories(id))
-          )
-        `)
-        .eq("source_id", source.id)
-        .eq("is_active", true)
-        .not("latest_price", "is", null)
-        .not("master_product_id", "is", null)
-        .not("conversion_factor", "is", null);
+    allItems.forEach((item: any) => {
+      const sourceName = item.sources?.name;
+      if (!sourceName) return;
 
-      if (selectedCategory !== "all") {
-        // Note: This is a simplified filter, may need adjustment
-        // Supabase doesn't support nested where clauses easily
+      if (!sourceStats.has(sourceName)) {
+        sourceStats.set(sourceName, { brandedItems: [], unbrandedItems: [] });
       }
 
-      const { data: items } = await query;
+      const stats = sourceStats.get(sourceName)!;
+      const isUnbranded = unbrandedBrand && item.master_products?.brand_id === unbrandedBrand.id;
+      
+      if (isUnbranded) {
+        stats.unbrandedItems.push(item);
+      } else {
+        stats.brandedItems.push(item);
+      }
+    });
 
-      if (items && items.length > 0) {
-        // Calculate normalized prices for fair comparison across different package sizes
-        const normalizedPrices = items
-          .filter(item => item.latest_price !== null && item.conversion_factor !== null)
-          .map(item => {
-            const normalized = item.conversion_factor! > 0 
-              ? item.latest_price! / item.conversion_factor! 
-              : item.latest_price!;
-            return { ...item, normalized_price: normalized };
-          });
-        
-        const avgPrice = normalizedPrices.reduce((sum, item) => sum + (item.normalized_price ?? 0), 0) / normalizedPrices.length;
-        const discountedItems = items.filter(item => 
-          item.latest_price !== null && 
-          item.latest_mrp !== null && 
-          item.latest_price < item.latest_mrp
+    // Calculate comparisons
+    const brandedComparisons: SourceComparison[] = [];
+    const unbrandedComparisons: SourceComparison[] = [];
+
+    sourceStats.forEach((stats, sourceName) => {
+      // Branded items
+      if (stats.brandedItems.length > 0) {
+        const normalizedPrices = stats.brandedItems.map(item => 
+          calculateNormalizedPrice(item.latest_price, item.conversion_factor)
         );
-        const avgDiscount = discountedItems.length > 0
-          ? (discountedItems.reduce((sum, item) => {
-              const mrp = item.latest_mrp ?? 0;
-              const price = item.latest_price ?? 0;
-              return sum + ((mrp - price) / mrp * 100);
-            }, 0) / discountedItems.length)
-          : 0;
+        const avgPrice = normalizedPrices.reduce((sum, p) => sum + p, 0) / normalizedPrices.length;
+        const avgDiscount = calculateAvgDiscount(stats.brandedItems);
 
-        comparisons.push({
-          source_name: source.name,
+        brandedComparisons.push({
+          source_name: sourceName,
           avg_price: avgPrice,
-          product_count: items.length,
+          product_count: stats.brandedItems.length,
           avg_discount: avgDiscount,
         });
       }
-    }
 
-    setSourceComparison(comparisons);
+      // Unbranded items
+      if (stats.unbrandedItems.length > 0) {
+        const normalizedPrices = stats.unbrandedItems.map(item => 
+          calculateNormalizedPrice(item.latest_price, item.conversion_factor)
+        );
+        const avgPrice = normalizedPrices.reduce((sum, p) => sum + p, 0) / normalizedPrices.length;
+        const avgDiscount = calculateAvgDiscount(stats.unbrandedItems);
+
+        unbrandedComparisons.push({
+          source_name: sourceName,
+          avg_price: avgPrice,
+          product_count: stats.unbrandedItems.length,
+          avg_discount: avgDiscount,
+        });
+      }
+    });
+
+    setBrandedSourceComparison(brandedComparisons);
+    setUnbrandedSourceComparison(unbrandedComparisons);
   }
 
   const itemOptions = scrapedItems.map((item) => ({
@@ -831,7 +869,7 @@ export default function AnalyticsPage() {
                             type="monotone"
                             dataKey="price"
                             data={crossSourceHistory.filter(h => h.source === source)}
-                            stroke={`hsl(${idx * 137.5}, 70%, 50%)`}
+                            stroke={getSourceColor(source || '', idx)}
                             strokeWidth={2}
                             dot={{ strokeWidth: 0, r: 3 }}
                             name={source}
@@ -909,24 +947,27 @@ export default function AnalyticsPage() {
         </CardContent>
       </Card>
 
-      {/* Source Comparison */}
+      {/* Source Comparison - Branded Items */}
       <Card>
         <CardHeader>
-          <CardTitle>Source Comparison</CardTitle>
+          <CardTitle>Source Comparison - Branded Items</CardTitle>
+          <p className="text-sm text-muted-foreground mt-1">
+            Comparison of branded products across sources (excludes generic/unbranded items)
+          </p>
         </CardHeader>
         <CardContent>
-          {sourceComparison.length === 0 ? (
+          {brandedSourceComparison.length === 0 ? (
             <EmptyState
               icon={ShoppingCart}
-              title="No data available"
-              description="Need master products with linked items to compare sources."
+              title="No branded items"
+              description="Need master products with branded items to compare sources."
               className="py-12"
             />
           ) : (
             <div className="space-y-6">
               <div className="h-64">
                 <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={sourceComparison} margin={{ top: 10, right: 10, left: 0, bottom: 5 }}>
+                  <BarChart data={brandedSourceComparison} margin={{ top: 10, right: 10, left: 0, bottom: 5 }}>
                     <CartesianGrid strokeDasharray="3 3" stroke="var(--theme-border-secondary)" opacity={0.3} />
                     <XAxis
                       dataKey="source_name"
@@ -948,16 +989,113 @@ export default function AnalyticsPage() {
                         fontSize: "12px",
                         color: "var(--theme-fg-primary)",
                       }}
-                      formatter={(value: number) => formatPrice(value)}
+                      formatter={(value: number, name: string, props: any) => {
+                        const color = getSourceColor(props.payload.source_name, brandedSourceComparison.findIndex(s => s.source_name === props.payload.source_name));
+                        return [
+                          <span style={{ color, fontWeight: 600 }}>{formatPrice(value)}</span>,
+                          <span style={{ color }}>{name}</span>
+                        ];
+                      }}
+                      labelFormatter={(label: string) => (
+                        <span style={{ fontWeight: 600, color: getSourceColor(label, brandedSourceComparison.findIndex(s => s.source_name === label)) }}>{label}</span>
+                      )}
                     />
-                    <Legend />
-                    <Bar dataKey="avg_price" fill="var(--theme-primary-500)" name="Avg Price" />
+                    <Bar dataKey="avg_price" name="Avg Price">
+                      {brandedSourceComparison.map((entry, index) => (
+                        <Cell key={`cell-${index}`} fill={getSourceColor(entry.source_name, index)} />
+                      ))}
+                    </Bar>
                   </BarChart>
                 </ResponsiveContainer>
               </div>
               
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                {sourceComparison.map((source) => (
+                {brandedSourceComparison.map((source) => (
+                  <div key={source.source_name} className="p-4 rounded-lg bg-secondary/30">
+                    <h4 className="font-medium mb-2">{source.source_name}</h4>
+                    <div className="space-y-1 text-sm">
+                      <p className="text-muted-foreground">
+                        Avg Price: <span className="font-medium text-foreground">{formatPrice(source.avg_price)}</span>
+                      </p>
+                      <p className="text-muted-foreground">
+                        Products: <span className="font-medium text-foreground">{source.product_count}</span>
+                      </p>
+                      <p className="text-muted-foreground">
+                        Avg Discount: <span className="font-medium text-foreground">{source.avg_discount.toFixed(1)}%</span>
+                      </p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Source Comparison - Unbranded Items */}
+      <Card>
+        <CardHeader>
+          <CardTitle>Source Comparison - Unbranded Items</CardTitle>
+          <p className="text-sm text-muted-foreground mt-1">
+            Comparison of generic/unbranded products across sources (vegetables, loose items, etc.)
+          </p>
+        </CardHeader>
+        <CardContent>
+          {unbrandedSourceComparison.length === 0 ? (
+            <EmptyState
+              icon={ShoppingCart}
+              title="No unbranded items"
+              description="Need master products with unbranded items to compare sources."
+              className="py-12"
+            />
+          ) : (
+            <div className="space-y-6">
+              <div className="h-64">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={unbrandedSourceComparison} margin={{ top: 10, right: 10, left: 0, bottom: 5 }}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="var(--theme-border-secondary)" opacity={0.3} />
+                    <XAxis
+                      dataKey="source_name"
+                      stroke="var(--theme-fg-secondary)"
+                      fontSize={11}
+                      tickMargin={8}
+                    />
+                    <YAxis
+                      stroke="var(--theme-fg-secondary)"
+                      fontSize={10}
+                      tickFormatter={(value) => `৳${value}`}
+                      width={50}
+                    />
+                    <Tooltip
+                      contentStyle={{
+                        backgroundColor: "var(--theme-surface-primary)",
+                        border: "1px solid var(--theme-border-primary)",
+                        borderRadius: "8px",
+                        fontSize: "12px",
+                        color: "var(--theme-fg-primary)",
+                      }}
+                      formatter={(value: number, name: string, props: any) => {
+                        const color = getSourceColor(props.payload.source_name, unbrandedSourceComparison.findIndex(s => s.source_name === props.payload.source_name));
+                        return [
+                          <span style={{ color, fontWeight: 600 }}>{formatPrice(value)}</span>,
+                          <span style={{ color }}>{name}</span>
+                        ];
+                      }}
+                      labelFormatter={(label: string) => (
+                        <span style={{ fontWeight: 600, color: getSourceColor(label, unbrandedSourceComparison.findIndex(s => s.source_name === label)) }}>{label}</span>
+                      )}
+                    />
+                    <Bar dataKey="avg_price" name="Avg Price">
+                      {unbrandedSourceComparison.map((entry, index) => (
+                        <Cell key={`cell-${index}`} fill={getSourceColor(entry.source_name, index)} />
+                      ))}
+                    </Bar>
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+              
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                {unbrandedSourceComparison.map((source) => (
                   <div key={source.source_name} className="p-4 rounded-lg bg-secondary/30">
                     <h4 className="font-medium mb-2">{source.source_name}</h4>
                     <div className="space-y-1 text-sm">

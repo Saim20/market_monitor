@@ -73,6 +73,8 @@ type MasterProductWithRelations = MasterProduct & {
   subcategories: { name: string; categories: { id: string; name: string } };
 };
 
+type BaseUnitType = "kg" | "L" | "pcs" | "dozen" | "unit";
+
 export function ScrapedItemsContent() {
   const searchParams = useSearchParams();
   const highlightId = searchParams.get("id");
@@ -456,6 +458,14 @@ export function ScrapedItemsContent() {
   const activeCount = items.filter((item) => item.is_active).length;
   const inactiveCount = items.filter((item) => !item.is_active).length;
 
+  const baseUnitOptions: { value: BaseUnitType; label: string }[] = [
+    { value: "kg", label: "Kilogram (kg)" },
+    { value: "L", label: "Liter (L)" },
+    { value: "pcs", label: "Pieces (pcs)" },
+    { value: "dozen", label: "Dozen" },
+    { value: "unit", label: "Unit" },
+  ];
+
   if (loading) {
     return <Loading text="Loading scraped items..." />;
   }
@@ -747,12 +757,21 @@ export function ScrapedItemsContent() {
               </div>
               <div>
                 <Label htmlFor="quantity_unit">Quantity Unit</Label>
-                <Input
-                  id="quantity_unit"
+                <Select
                   value={formData.quantity_unit}
-                  onChange={(e) => setFormData({ ...formData, quantity_unit: e.target.value })}
-                  placeholder="kg, L, pcs, etc."
-                />
+                  onValueChange={(val) => setFormData({ ...formData, quantity_unit: val })}
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder="Select unit" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {baseUnitOptions.map((opt) => (
+                      <SelectItem key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
             </div>
             <div>
