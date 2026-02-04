@@ -153,12 +153,20 @@ if __name__ == '__main__':
     # Run server
     port = int(os.environ.get('AI_AGENT_PORT', 8000))
     host = os.environ.get('AI_AGENT_HOST', '::')  # '::' binds to both IPv4 and IPv6
+    use_production = os.environ.get('AI_AGENT_PRODUCTION', 'false').lower() == 'true'
     
     logger.info(f"Starting AI Agent API server on {host}:{port}")
-    logger.info(f"  IPv4: http://0.0.0.0:{port}")
-    logger.info(f"  IPv6: http://[::]:{port}")
-    logger.info("Dashboard can connect to: http://localhost:8000")
+    logger.info(f"  Mode: {'Production (Waitress)' if use_production else 'Development (Flask)'}")
+    logger.info(f"  Access: http://[{host}]:{port}" if ':' in host else f"  Access: http://{host}:{port}")
+    logger.info("  Dashboard can connect to: http://localhost:8000")
     
-    # Use '::' to bind to all interfaces (both IPv4 and IPv6)
-    # This enables dual-stack mode
-    app.run(host=host, port=port, debug=True)
+    if use_production:
+        # Production mode: Use Waitress WSGI server
+        # Better for external access and concurrent connections
+        from waitress import serve
+        logger.info("🚀 Starting production server with Waitress...")
+        serve(app, host=host, port=port, threads=4, _quiet=False)
+    else:
+        # Development mode: Use Flask development server
+        logger.info("⚠️  Development mode - not recommended for production use")
+        app.run(host=host, port=port, debug=True)

@@ -30,20 +30,30 @@ if ! python -c "import flask" 2>/dev/null; then
     pip install -r ai_agent/requirements.txt
 fi
 
-# Set default port if not specified
+# Load .env file to get AI_AGENT_HOST if set
+if [ -f .env ]; then
+    export $(grep -v '^#' .env | grep AI_AGENT_HOST | xargs)
+fi
+
+# Set default port and host if not specified
 export AI_AGENT_PORT=${AI_AGENT_PORT:-8000}
 export AI_AGENT_HOST=${AI_AGENT_HOST:-"::"}
 
 echo ""
-echo "✅ Starting server on dual-stack (IPv4 + IPv6)"
-echo "   IPv4 access: http://0.0.0.0:$AI_AGENT_PORT"
-echo "   IPv6 access: http://[::]:$AI_AGENT_PORT"
+echo "✅ Starting server on ${AI_AGENT_HOST}:${AI_AGENT_PORT}"
 echo "   Dashboard API endpoint: http://localhost:$AI_AGENT_PORT/process"
 echo "   Health check: http://localhost:$AI_AGENT_PORT/health"
 echo ""
-echo "   🌐 Access from remote IPv6:"
-echo "      1. Get your IPv6 address: ip -6 addr show"
-echo "      2. Use: http://[your-ipv6-address]:$AI_AGENT_PORT"
+if [ "$AI_AGENT_HOST" = "::" ]; then
+    echo "   🌐 Dual-stack mode (IPv4 + IPv6):"
+    echo "      IPv4: http://0.0.0.0:$AI_AGENT_PORT"
+    echo "      IPv6: http://[::]:$AI_AGENT_PORT"
+    echo ""
+    echo "   💡 To bind to a specific IPv6 address:"
+    echo "      Add to .env: AI_AGENT_HOST=your:ipv6:address"
+else
+    echo "   🌐 Access via: http://[$AI_AGENT_HOST]:$AI_AGENT_PORT"
+fi
 echo ""
 echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
 echo ""
