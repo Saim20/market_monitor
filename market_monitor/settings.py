@@ -27,9 +27,15 @@ ROBOTSTXT_OBEY = True
 HTTPERROR_ALLOWED_CODES = [403, 404, 500, 502, 503]
 
 # Concurrency and throttling settings
-#CONCURRENT_REQUESTS = 16
+# Process one request at a time to ensure reliability in CI environments
+CONCURRENT_REQUESTS = 1
 CONCURRENT_REQUESTS_PER_DOMAIN = 1
-DOWNLOAD_DELAY = 1
+DOWNLOAD_DELAY = 2  # 2 seconds between requests
+
+# Timeout and retry settings (important for GitHub Actions)
+DOWNLOAD_TIMEOUT = 30  # 30 seconds per request
+RETRY_TIMES = 3  # Retry failed requests
+RETRY_HTTP_CODES = [500, 502, 503, 504, 408, 429]
 
 # Disable cookies (enabled by default)
 #COOKIES_ENABLED = False

@@ -199,14 +199,22 @@ class SupabaseClient:
     
     def log_error(self, error: str, source_id: str = None, item_id: str = None, url: str = None):
         """Convenience method to log an error."""
+        # Always log to console first
         logger.error(f"Scrape error: {error} (url: {url})")
-        return self.log_scrape(
-            status='error',
-            message=error,
-            source_id=source_id,
-            item_id=item_id,
-            url=url
-        )
+        
+        # Try to log to database, but don't fail if it doesn't work
+        try:
+            return self.log_scrape(
+                status='error',
+                message=error,
+                source_id=source_id,
+                item_id=item_id,
+                url=url
+            )
+        except Exception as db_error:
+            logger.warning(f"Failed to write error log to database: {db_error}")
+            # Return None to indicate DB write failed, but error was still logged to console
+            return None
     
     def log_success(self, source_id: str = None, item_id: str = None, url: str = None):
         """Convenience method to log a successful scrape."""

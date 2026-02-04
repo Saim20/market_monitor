@@ -107,9 +107,9 @@ export function ScrapedItemsContent() {
   });
   const [saving, setSaving] = useState(false);
   const [masterProductSearch, setMasterProductSearch] = useState("");
-  const [masterProductCategoryFilter, setMasterProductCategoryFilter] = useState("");
+  const [masterProductCategoryFilter, setMasterProductCategoryFilter] = useState("all");
   const [formMasterProductSearch, setFormMasterProductSearch] = useState("");
-  const [formMasterProductCategoryFilter, setFormMasterProductCategoryFilter] = useState("");
+  const [formMasterProductCategoryFilter, setFormMasterProductCategoryFilter] = useState("all");
 
   useEffect(() => {
     loadData();
@@ -228,7 +228,7 @@ export function ScrapedItemsContent() {
       conversion_factor: "1",
     });
     setFormMasterProductSearch("");
-    setFormMasterProductCategoryFilter("");
+    setFormMasterProductCategoryFilter("all");
     setIsModalOpen(true);
   }
 
@@ -246,7 +246,7 @@ export function ScrapedItemsContent() {
       conversion_factor: item.conversion_factor?.toString() || "1",
     });
     setFormMasterProductSearch("");
-    setFormMasterProductCategoryFilter("");
+    setFormMasterProductCategoryFilter("all");
     setIsModalOpen(true);
   }
 
@@ -257,7 +257,7 @@ export function ScrapedItemsContent() {
       conversion_factor: item.conversion_factor?.toString() || "1",
     });
     setMasterProductSearch("");
-    setMasterProductCategoryFilter("");
+    setMasterProductCategoryFilter("all");
     setIsLinkModalOpen(true);
   }
 
@@ -416,7 +416,7 @@ export function ScrapedItemsContent() {
       if (!matchesSearch) return false;
     }
     
-    if (masterProductCategoryFilter) {
+    if (masterProductCategoryFilter && masterProductCategoryFilter !== "all") {
       return mp.subcategories.categories.id === masterProductCategoryFilter;
     }
     
@@ -444,7 +444,7 @@ export function ScrapedItemsContent() {
       if (!matchesSearch) return false;
     }
     
-    if (formMasterProductCategoryFilter) {
+    if (formMasterProductCategoryFilter && formMasterProductCategoryFilter !== "all") {
       return mp.subcategories.categories.id === formMasterProductCategoryFilter;
     }
     
@@ -801,7 +801,7 @@ export function ScrapedItemsContent() {
                         <SelectValue placeholder="All Categories" />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="">All Categories</SelectItem>
+                        <SelectItem value="all">All Categories</SelectItem>
                         {masterProductCategories.map((cat) => (
                           <SelectItem key={cat.id} value={cat.id}>
                             {cat.name}
@@ -855,7 +855,7 @@ export function ScrapedItemsContent() {
                   placeholder="1.0"
                 />
                 <p className="text-xs text-muted-foreground mt-1">
-                  Multiplier to convert to master product base unit
+                  Quantity of this item in base units (e.g., 500g = 0.5 for kg base). Price ÷ this = price per base unit.
                 </p>
               </div>
             )}
@@ -913,7 +913,7 @@ export function ScrapedItemsContent() {
                     <SelectValue placeholder="All Categories" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="">All Categories</SelectItem>
+                    <SelectItem value="all">All Categories</SelectItem>
                     {masterProductCategories.map((cat) => (
                       <SelectItem key={cat.id} value={cat.id}>
                         {cat.name}
@@ -1005,7 +1005,7 @@ export function ScrapedItemsContent() {
                   placeholder="1.0"
                 />
                 <p className="text-xs text-muted-foreground mt-1">
-                  Multiplier to convert scraped quantity to master product base unit
+                  Quantity of this item in base units (e.g., 500g = 0.5 for kg base). Price ÷ this = price per base unit.
                 </p>
               </div>
             </div>

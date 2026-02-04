@@ -21,6 +21,7 @@ Actions required when shrinkflation alert appears:
 
 import scrapy
 import logging
+import json
 from datetime import datetime
 from typing import Optional
 from ..db import SupabaseClient
@@ -41,13 +42,17 @@ class BaseMarketSpider(scrapy.Spider):
     name = None  # Spider name (must match sources.spider_name in DB)
     source_name = None  # Human-readable source name
     
-    def __init__(self, *args, **kwargs):
+    def __init__(self, test_mode: bool = False, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.db: Optional[SupabaseClient] = None
         self.source: Optional[dict] = None
         self.items_to_scrape: list = []
         self.results: list = []
         self.errors: list = []
+        self.test_mode = test_mode  # If True, don't write to database
+        
+        if self.test_mode:
+            logger.info("🧪 TEST MODE: Database writes disabled")
     
     def start_requests(self):
         """
@@ -81,13 +86,30 @@ class BaseMarketSpider(scrapy.Spider):
         
         # Generate requests for each item
         for item in self.items_to_scrape:
-            yield scrapy.Request(
-                url=item['url'],
-                callback=self.parse,
-                errback=self.handle_error,
-                meta={'item_data': item},
-                dont_filter=True  # Allow re-scraping same URLs
-            )
+            url = item['url']
+            
+            # Validate and fix URL scheme
+            if not url:
+                logger.error(f"Empty URL for item {item.get('id')}")
+                continue
+            
+            # Add https:// if missing scheme
+            if not url.startswith(('http://', 'https://')):
+                url = f"https://{url}"
+                logger.warning(f"Fixed URL scheme: {item['url']} -> {url}")
+            
+            try:
+                yield scrapy.Request(
+                    url=url,
+                    callback=self.parse,
+                    errback=self.handle_error,
+                    meta={'item_data': item},
+                    dont_filter=True  # Allow re-scraping same URLs
+                )
+            except Exception as e:
+                logger.error(f"Failed to create request for {url}: {e}")
+                self._log_error(f"Invalid URL: {e}", item, url)
+                continue
     
     def parse(self, response):
         """
@@ -199,18 +221,23 @@ class BaseMarketSpider(scrapy.Spider):
                 logger.warning(alert_msg)
                 
                 # Store in scrape_logs table for tracking
-                self.db.log_error(
-                    error=alert_msg,
-                    source_id=self.source['id'],
-                    item_id=item_data['id'],
-                    url=response.url
-                )
-                
-                # Update the content hash in scraped_items
-                self.db.update_scraped_item_content_hash(item_data['id'], content_hash)
+                if not self.test_mode:
+                    self.db.log_error(
+                        error=alert_msg,
+                        source_id=self.source['id'],
+                        item_id=item_data['id'],
+                        url=response.url
+                    )
+                    
+                    # Update the content hash in scraped_items
+                    self.db.update_scraped_item_content_hash(item_data['id'], content_hash)
+                else:
+                    logger.info("[TEST MODE] Would update content_hash in database")
             elif not stored_hash:
                 # First time scraping - set initial content hash
-                self.db.update_scraped_item_content_hash(item_data['id'], content_hash)
+                if not self.test_mode:
+                    self.db.update_scraped_item_content_hash(item_data['id'], content_hash)
+                # Silently skip in test mode
             
             # Prepare price history entry for database
             # NEW SCHEMA: Optimized - no volume/unit columns (static on scraped_item)
@@ -224,18 +251,24 @@ class BaseMarketSpider(scrapy.Spider):
             }
             
             # Insert into database (NEW SCHEMA: insert_price_history)
-            result = self.db.insert_price_history(price_entry)
-            
-            if result:
-                self.results.append(result)
-                is_on_sale = mrp > raw_price
-                sale_info = f" (MRP: ৳{mrp})" if is_on_sale else ""
-                logger.info(f"Successfully scraped: {response.url} - Price: ৳{raw_price}{sale_info} (৳{normalized_price}/unit)")
+            if not self.test_mode:
+                result = self.db.insert_price_history(price_entry)
                 
-                # Also yield the data for Scrapy's output
-                yield self._build_output(item_data, product_data, scraped_at)
+                if result:
+                    self.results.append(result)
+                    is_on_sale = mrp > raw_price
+                    sale_info = f" (MRP: ৳{mrp})" if is_on_sale else ""
+                    logger.info(f"Successfully scraped: {response.url} - Price: ৳{raw_price}{sale_info} (৳{normalized_price}/unit)")
+                    
+                    # Also yield the data for Scrapy's output
+                    yield self._build_output(item_data, product_data, scraped_at)
+                else:
+                    raise Exception("Failed to insert price history entry")
             else:
-                raise Exception("Failed to insert price history entry")
+                # TEST MODE: Silently track successful scrapes (no verbose logs)
+                self.results.append(price_entry)
+                # Yield output for visibility
+                yield self._build_output(item_data, product_data, scraped_at)
                 
         except Exception as e:
             self._log_error(str(e), item_data, response.url)
@@ -282,16 +315,23 @@ class BaseMarketSpider(scrapy.Spider):
     
     def _log_error(self, error: str, item_data: dict, url: str):
         """Log an error to database and local logger."""
-        logger.error(f"Error scraping {url}: {error}")
+        # Always log to console first
+        logger.error(f"❌ Error scraping {url}: {error}")
         self.errors.append({'url': url, 'error': error})
         
-        if self.db and self.source:
-            self.db.log_error(
-                error=error,
-                source_id=self.source['id'],
-                item_id=item_data.get('id'),
-                url=url
-            )
+        # Try to log to database (don't fail if DB write fails)
+        if not self.test_mode and self.db and self.source:
+            try:
+                self.db.log_error(
+                    error=error,
+                    source_id=self.source['id'],
+                    item_id=item_data.get('id'),
+                    url=url
+                )
+                logger.debug("Error logged to database successfully")
+            except Exception as db_error:
+                logger.warning(f"Failed to log error to database: {db_error}")
+        # Silently skip DB logging in test mode
     
     def _build_output(self, item_data: dict, product_data: dict, scraped_at: str) -> dict:
         """Build the output dictionary for Scrapy."""
@@ -338,6 +378,14 @@ class BaseMarketSpider(scrapy.Spider):
     
     def closed(self, reason):
         """Called when spider closes. Log summary."""
-        logger.info(f"Spider {self.name} closed: {reason}")
-        logger.info(f"Successfully scraped: {len(self.results)} items")
-        logger.info(f"Errors: {len(self.errors)} items")
+        mode = "[TEST MODE]" if self.test_mode else "[PRODUCTION]"
+        print(f"\n{mode} Spider '{self.name}' closed: {reason}")
+        print(f"{mode} Successfully scraped: {len(self.results)} items")
+        if self.errors:
+            print(f"{mode} ❌ ERRORS: {len(self.errors)} items failed")
+            for err in self.errors[:5]:  # Show first 5 errors
+                print(f"  • {err['url']}: {err['error'][:80]}")
+            if len(self.errors) > 5:
+                print(f"  ... and {len(self.errors) - 5} more errors")
+        else:
+            print(f"{mode} ✅ No errors")

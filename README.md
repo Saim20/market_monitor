@@ -87,6 +87,28 @@ python run_scraper.py
 python run_scraper.py --spider chaldal
 ```
 
+### Test Mode (No Database Writes)
+
+Run spiders in test mode to fetch items and see detailed logs without writing to the database:
+
+```bash
+# Test all spiders
+python run_scraper.py --test-mode
+
+# Test specific spider
+python run_scraper.py --spider chaldal --test-mode
+
+# Short form
+python run_scraper.py -s chaldal -t
+```
+
+**Test mode features:**
+- 🧪 Fetches items from Supabase (read-only)
+- 📊 Shows detailed console output for each scraped product
+- 🚫 Skips all database writes (price_history, error logs, content_hash updates)
+- ✅ Perfect for debugging scraper logic
+- 🔍 See exactly what would be inserted without affecting production data
+
 ### List Available Spiders
 
 ```bash
