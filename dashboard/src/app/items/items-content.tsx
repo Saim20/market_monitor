@@ -90,6 +90,7 @@ export function ScrapedItemsContent() {
   const [filterActive, setFilterActive] = useState<string>("all");
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isLinkModalOpen, setIsLinkModalOpen] = useState(false);
+  const [isAiModalOpen, setIsAiModalOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<ScrapedItemWithRelations | null>(null);
   const [linkingItem, setLinkingItem] = useState<ScrapedItemWithRelations | null>(null);
   const [formData, setFormData] = useState({
@@ -107,7 +108,14 @@ export function ScrapedItemsContent() {
     master_product_id: "",
     conversion_factor: "1",
   });
+  const [aiFormData, setAiFormData] = useState({
+    url: "",
+    raw_name: "",
+    test_mode: true,
+  });
+  const [aiResult, setAiResult] = useState<any>(null);
   const [saving, setSaving] = useState(false);
+  const [aiProcessing, setAiProcessing] = useState(false);
   const [masterProductSearch, setMasterProductSearch] = useState("");
   const [masterProductCategoryFilter, setMasterProductCategoryFilter] = useState("all");
   const [formMasterProductSearch, setFormMasterProductSearch] = useState("");
@@ -261,6 +269,56 @@ export function ScrapedItemsContent() {
     setMasterProductSearch("");
     setMasterProductCategoryFilter("all");
     setIsLinkModalOpen(true);
+  }
+
+  function openAiModal() {
+    setAiFormData({
+      url: "",
+      raw_name: "",
+      test_mode: true,
+    });
+    setAiResult(null);
+    setIsAiModalOpen(true);
+  }
+
+  async function handleAiProcess() {
+    if (!aiFormData.url || !aiFormData.url.trim()) {
+      alert("URL is required");
+      return;
+    }
+
+    setAiProcessing(true);
+    setAiResult(null);
+
+    try {
+      const response = await fetch("/api/ai-create-item", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          url: aiFormData.url,
+          raw_name: aiFormData.raw_name || undefined,
+          test_mode: aiFormData.test_mode,
+        }),
+      });
+
+      const data = await response.json();
+
+      if (!data.success) {
+        throw new Error(data.error || "Failed to process URL");
+      }
+
+      setAiResult(data.data);
+      
+      // If not in test mode and successful, reload items
+      if (!aiFormData.test_mode) {
+        await loadData();
+      }
+    } catch (error: any) {
+      console.error("AI processing error:", error);
+      alert(`Error: ${error.message}`);
+    } finally {
+      setAiProcessing(false);
+    }
   }
 
   async function handleSave() {
@@ -479,10 +537,16 @@ export function ScrapedItemsContent() {
             Source-specific product URLs ({items.length} total, {linkedCount} linked, {unlinkedCount} unlinked)
           </p>
         </div>
-        <Button onClick={openCreateModal}>
-          <Plus className="h-4 w-4 mr-2" />
-          Add Item
-        </Button>
+        <div className="flex gap-2">
+          <Button onClick={openAiModal} variant="outline" className="bg-gradient-to-r from-purple-500 to-blue-500 text-white border-0 hover:opacity-90">
+            <Tag className="h-4 w-4 mr-2" />
+            🤖 AI Create
+          </Button>
+          <Button onClick={openCreateModal}>
+            <Plus className="h-4 w-4 mr-2" />
+            Add Item
+          </Button>
+        </div>
       </div>
 
       <Card>
@@ -1035,6 +1099,188 @@ export function ScrapedItemsContent() {
             </Button>
             <Button onClick={handleLink} disabled={saving}>
               {saving ? "Linking..." : "Link"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* AI Create Modal */}
+      <Dialog open={isAiModalOpen} onOpenChange={setIsAiModalOpen}>
+        <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>🤖 AI Create Scraped Item</DialogTitle>
+            <p className="text-sm text-muted-foreground">
+              Paste a product URL and let AI extract data, analyze, and link to master products automatically.
+            </p>
+          </DialogHeader>
+          
+          <div className="space-y-4">
+            {/* URL Input */}
+            <div>
+              <Label htmlFor="ai_url">Product URL *</Label>
+              <Input
+                id="ai_url"
+                type="url"
+                value={aiFormData.url}
+                onChange={(e) => setAiFormData({ ...aiFormData, url: e.target.value })}
+                placeholder="https://chaldal.com/... or https://shwapno.com/..."
+                className="font-mono text-sm"
+              />
+              <p className="text-xs text-muted-foreground mt-1">
+                Supported: Chaldal, Shwapno
+              </p>
+            </div>
+
+            {/* Raw Name Override (Optional) */}
+            <div>
+              <Label htmlFor="ai_raw_name">Product Name (Optional)</Label>
+              <Input
+                id="ai_raw_name"
+                type="text"
+                value={aiFormData.raw_name}
+                onChange={(e) => setAiFormData({ ...aiFormData, raw_name: e.target.value })}
+                placeholder="Leave empty to auto-extract from page"
+              />
+              <p className="text-xs text-muted-foreground mt-1">
+                Override product name if AI can't extract it correctly
+              </p>
+            </div>
+
+            {/* Test Mode Toggle */}
+            <div className="flex items-center justify-between p-4 bg-amber-50 dark:bg-amber-950 border border-amber-200 dark:border-amber-800 rounded-lg">
+              <div>
+                <Label htmlFor="ai_test_mode" className="text-base font-semibold">Test Mode</Label>
+                <p className="text-sm text-muted-foreground">
+                  When enabled, analysis runs but nothing is saved to database
+                </p>
+              </div>
+              <Switch
+                id="ai_test_mode"
+                checked={aiFormData.test_mode}
+                onCheckedChange={(checked) => setAiFormData({ ...aiFormData, test_mode: checked })}
+              />
+            </div>
+
+            {/* Process Button */}
+            <Button 
+              onClick={handleAiProcess} 
+              disabled={aiProcessing || !aiFormData.url}
+              className="w-full"
+            >
+              {aiProcessing ? "Processing..." : "🚀 Process URL"}
+            </Button>
+
+            {/* Result Display */}
+            {aiResult && (
+              <div className="mt-6 space-y-4 p-4 bg-muted rounded-lg border">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-lg font-semibold">✅ Success!</h3>
+                  {aiResult.test_mode && (
+                    <Badge variant="outline" className="bg-amber-100 dark:bg-amber-900 text-amber-900 dark:text-amber-100">
+                      TEST MODE - Not Saved
+                    </Badge>
+                  )}
+                </div>
+
+                {/* Analysis Results */}
+                <div className="space-y-2 text-sm">
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <span className="font-medium">Brand:</span> {aiResult.analysis.brand}
+                    </div>
+                    <div>
+                      <span className="font-medium">Category:</span> {aiResult.analysis.category}
+                    </div>
+                    <div>
+                      <span className="font-medium">Subcategory:</span> {aiResult.analysis.subcategory}
+                    </div>
+                    <div>
+                      <span className="font-medium">Base Unit:</span> {aiResult.analysis.base_quantity} {aiResult.analysis.base_unit}
+                    </div>
+                    {aiResult.analysis.variety && (
+                      <div>
+                        <span className="font-medium">Variety:</span> {aiResult.analysis.variety}
+                      </div>
+                    )}
+                    {aiResult.analysis.processing && (
+                      <div>
+                        <span className="font-medium">Processing:</span> {aiResult.analysis.processing}
+                      </div>
+                    )}
+                    <div>
+                      <span className="font-medium">Origin:</span>{" "}
+                      <Badge variant={aiResult.analysis.origin === "local" ? "default" : "secondary"}>
+                        {aiResult.analysis.origin}
+                      </Badge>
+                    </div>
+                    <div>
+                      <span className="font-medium">Quantity:</span> {aiResult.quantity}
+                    </div>
+                  </div>
+
+                  <div className="pt-2 border-t">
+                    <div className="font-medium">Suggested Master Product Name:</div>
+                    <div className="text-lg font-semibold text-primary">{aiResult.analysis.suggested_name}</div>
+                  </div>
+
+                  <div className="pt-2 border-t">
+                    <div className="font-medium">Price Information:</div>
+                    <div>
+                      Current: <span className="font-semibold">৳{aiResult.price}</span>
+                      {aiResult.mrp && aiResult.mrp > aiResult.price && (
+                        <span className="ml-2 text-muted-foreground">
+                          (MRP: ৳{aiResult.mrp})
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="pt-2 border-t">
+                    <div className="font-medium">Master Product Status:</div>
+                    <div>
+                      {aiResult.created_new_master ? (
+                        <Badge variant="default" className="bg-green-500">New Master Created</Badge>
+                      ) : (
+                        <Badge variant="secondary">Linked to Existing</Badge>
+                      )}
+                    </div>
+                  </div>
+
+                  {!aiResult.test_mode && (
+                    <div className="pt-2 border-t">
+                      <div className="font-medium">Database IDs:</div>
+                      <div className="font-mono text-xs space-y-1">
+                        <div>Scraped Item: {aiResult.scraped_item_id}</div>
+                        <div>Master Product: {aiResult.master_product_id}</div>
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {/* Action Buttons */}
+                {aiResult.test_mode && (
+                  <div className="pt-4 border-t">
+                    <Button 
+                      onClick={() => {
+                        setAiFormData({ ...aiFormData, test_mode: false });
+                        handleAiProcess();
+                      }}
+                      className="w-full bg-green-600 hover:bg-green-700"
+                    >
+                      ✅ Looks Good! Save to Database
+                    </Button>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+
+          <DialogFooter>
+            <Button variant="outline" onClick={() => {
+              setIsAiModalOpen(false);
+              setAiResult(null);
+            }}>
+              Close
             </Button>
           </DialogFooter>
         </DialogContent>

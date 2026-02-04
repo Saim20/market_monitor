@@ -76,15 +76,43 @@ class ShwapnoSpider(BaseMarketSpider):
                 if unit_match:
                     unit_text = unit_match.group(1)
             
-            # Search for product name
-            if product_name is None and 'name\\":\\"' in script:
-                name_match = re.search(r'\\"name\\":\\"([^"]+)\\"', script)
-                if name_match:
-                    product_name = name_match.group(1)
+            # Product name extraction - DO NOT use this from script tags
+            # The 'name' field in Next.js scripts matches metadata, not the product name
+            # We'll extract from meta tags instead (see below)
             
-            # Break early if we have all the data
-            if raw_price and stock_status_text and unit_text and product_name:
+            # Break early if we have all the data (except product_name)
+            if raw_price and stock_status_text and unit_text:
                 break
+        
+        # Extract product name from meta tags (more reliable than script tags)
+        if product_name is None:
+            # Try og:title first - format: "Shop {Product Name} at Shwapno.com"
+            og_title = response.css('meta[property="og:title"]::attr(content)').get()
+            if og_title:
+                # Remove "Shop " prefix and " at Shwapno.com" suffix
+                clean_title = og_title.replace('Shop ', '').replace(' at Shwapno.com', '').strip()
+                if clean_title:
+                    product_name = clean_title
+                    logger.info(f"Extracted product name from og:title: {product_name}")
+        
+        # Fallback to twitter:title
+        if product_name is None:
+            twitter_title = response.css('meta[name="twitter:title"]::attr(content)').get()
+            if twitter_title:
+                clean_title = twitter_title.replace('Shop ', '').replace(' at Shwapno.com', '').strip()
+                if clean_title:
+                    product_name = clean_title
+                    logger.info(f"Extracted product name from twitter:title: {product_name}")
+        
+        # Last resort: page title (but this has extra text)
+        if product_name is None:
+            page_title = response.css('title::text').get()
+            if page_title:
+                # Format: "Shop {Product Name} at Shwapno.com | Shwapno Online Grocery Shopping..."
+                clean_title = page_title.split('|')[0].replace('Shop ', '').replace(' at Shwapno.com', '').strip()
+                if clean_title:
+                    product_name = clean_title
+                    logger.info(f"Extracted product name from page title: {product_name}")
         
         if not raw_price:
             logger.warning(f"No price found for: {response.url}")
@@ -190,6 +218,7 @@ class ShwapnoSpider(BaseMarketSpider):
         # Note: volume/unit are static properties of scraped_item, not stored in price_history
         # MRP calculation and stock_status ENUM conversion handled by base spider
         result = {
+            'product_name': product_name,
             'raw_price': raw_price,
             'volume': volume or combined_volume_text or '',
             'normalized_price': clean_unit['price'],

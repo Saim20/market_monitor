@@ -30,6 +30,16 @@ class ChaldalSpider(BaseMarketSpider):
         Returns:
             Dictionary with price and availability data
         """
+        # Extract product name
+        # Structure: <h1>Ahmed Chicken Masala</h1> or <meta itemprop="name" content="...">
+        product_name = (
+            response.css('[itemprop="name"]::text').get() or
+            response.css('h1::text').get() or
+            response.css('div.name h1::text').get()
+        )
+        if product_name:
+            product_name = product_name.strip()
+        
         # Extract volume from the span that follows the product name
         # Structure: <h1>Product Name</h1><span>12 pcs</span>
         volume_text = response.css('div.nameAndSubtext span::text').get()
@@ -86,6 +96,7 @@ class ChaldalSpider(BaseMarketSpider):
         # Note: volume/unit are static properties of scraped_item, not stored in price_history
         # MRP calculation and stock_status ENUM conversion handled by base spider
         result = {
+            'product_name': product_name,
             'raw_price': clean_price,
             'volume': volume_text or '',
             'normalized_price': clean_unit['price'],

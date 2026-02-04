@@ -1,0 +1,8 @@
+# AI Agent Dependencies
+# Install with: pip install -r ai_agent/requirements.txt
+
+langchain-ollama>=0.1.0
+flask>=3.0.0
+flask-cors>=4.0.0
+requests>=2.31.0
+python-dotenv>=1.0.0
