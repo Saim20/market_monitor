@@ -24,7 +24,7 @@
 
 ### 1.3 Configure Service
 
-**Render auto-detects `render.yaml`** which installs Playwright automatically.
+**Render auto-detects `render.yaml`** which installs Playwright at startup.
 
 **If manual configuration needed:**
 - **Name**: `market-monitor-ai-agent`
@@ -32,15 +32,15 @@
 - **Branch**: `main`
 - **Build Command**: 
   ```
-  pnpm install --no-frozen-lockfile && pnpm --filter @market-monitor/shared run build && pnpm --filter @market-monitor/scraper run build && pnpm --filter @market-monitor/ai-agent run build && npx playwright install chromium
+  pnpm install --no-frozen-lockfile && pnpm --filter @market-monitor/shared run build && pnpm --filter @market-monitor/scraper run build && pnpm --filter @market-monitor/ai-agent run build
   ```
 - **Start Command**: 
   ```
-  cd packages/ai-agent && node server.js
+  npx playwright install chromium && cd packages/ai-agent && node server.js
   ```
 - **Plan**: Free
 
-⚠️ **Important**: `npx playwright install chromium` runs after build (no `--with-deps` needed)
+⚠️ **Important**: Playwright installs at startup (first start takes ~30s extra)
 
 ### 1.4 Add Environment Variables
 
@@ -236,17 +236,15 @@ Dashboard automatically proxies AI requests to `AI_AGENT_URL=http://localhost:30
 ### Playwright "Executable doesn't exist" Error
 **Error**: `Executable doesn't exist at /opt/render/.cache/ms-playwright/...`
 
-**Cause**: Playwright browsers not installed during build
+**Cause**: Playwright browsers installed during build don't persist to runtime on Render
 
-**Solution**: Build command must include `npx playwright install chromium`
-- Already configured in `render.yaml`
-- **If you see this error**: 
-  1. Go to Render dashboard → Your service → Settings
-  2. Check Build Command ends with: `&& npx playwright install chromium`
-  3. Manual Deploy → Clear build cache & deploy
-  4. Wait 5-7 minutes for rebuild
+**Solution**: Install Playwright at startup (already configured)
+- Start command: `npx playwright install chromium && cd packages/ai-agent && node server.js`
+- First startup takes extra ~30 seconds to download Chromium
+- Subsequent restarts use cached browser (fast)
+- **If error persists**: Manual Deploy → Clear build cache & deploy
 
-**Why no `--with-deps`?** Render's Ubuntu image already has required system libraries
+**Why at startup?** Render's build cache doesn't persist to runtime environment
 
 ### Service keeps sleeping
 - Expected behavior on free tier

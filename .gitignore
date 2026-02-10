@@ -31,8 +31,6 @@ env/
 
 # Environment variables (contains secrets!)
 .env
-.env.local
-.env.*.local
 
 # IDE / Editor
 .vscode/
