@@ -1,6 +1,7 @@
 /**
  * Google Gemini AI client for product analysis.
- * Uses Gemini 1.5 Flash (free tier: 15 req/min, 1500 req/day).
+ * Uses Gemini 2.5 Flash - current stable, production-ready model (Feb 2026).
+ * Best price-performance with multimodal support and wide API availability.
  */
 
 import { GoogleGenerativeAI, type GenerativeModel } from "@google/generative-ai";
@@ -20,8 +21,10 @@ export class GeminiClient {
 
     const genAI = new GoogleGenerativeAI(key);
 
+    // Use gemini-2.5-flash (current stable, production-ready)
+    // Available at v1 API endpoint (not beta)
     this.model = genAI.getGenerativeModel({
-      model: "gemini-1.5-flash",
+      model: "gemini-2.5-flash",
       generationConfig: {
         temperature: 0.1,
         topP: 0.95,
@@ -29,6 +32,7 @@ export class GeminiClient {
       },
     });
 
+    // Use text-embedding-004 (current stable embedding model)
     this.embeddingModel = genAI.getGenerativeModel({
       model: "text-embedding-004",
     });
