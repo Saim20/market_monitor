@@ -9,8 +9,8 @@
     "scrape": "./dist/cli.js"
   },
   "scripts": {
-    "build": "tsc",
-    "dev": "tsc --watch",
+    "build": "tsup",
+    "dev": "tsup --watch",
     "start": "node dist/cli.js",
     "start:all": "node dist/cli.js --all"
   },
@@ -23,6 +23,7 @@
   },
   "devDependencies": {
     "@types/node": "^22.10.0",
+    "tsup": "^8.0.0",
     "typescript": "^5.7.0"
   }
 }

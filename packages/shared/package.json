@@ -20,8 +20,8 @@
     }
   },
   "scripts": {
-    "build": "tsc",
-    "dev": "tsc --watch",
+    "build": "tsup",
+    "dev": "tsup --watch",
     "gen:types": "supabase gen types typescript --project-id qatmgnhnmzgngpppvrxj > src/database.types.ts"
   },
   "dependencies": {
@@ -29,6 +29,7 @@
   },
   "devDependencies": {
     "supabase": "^2.0.0",
+    "tsup": "^8.0.0",
     "typescript": "^5.7.0"
   }
 }
