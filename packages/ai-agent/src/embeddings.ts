@@ -10,7 +10,7 @@
  */
 
 import { SupabaseDB } from "@market-monitor/shared";
-import { GeminiClient } from "./gemini";
+import { GeminiClient } from "./gemini.js";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type UntypedClient = any;

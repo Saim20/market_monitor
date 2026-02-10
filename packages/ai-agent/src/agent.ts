@@ -18,8 +18,8 @@ import {
 } from "@market-monitor/shared";
 import { ChaldalScraper } from "@market-monitor/scraper";
 import { ShwapnoScraper } from "@market-monitor/scraper";
-import { GeminiClient } from "./gemini";
-import { EmbeddingService } from "./embeddings";
+import { GeminiClient } from "./gemini.js";
+import { EmbeddingService } from "./embeddings.js";
 
 chromium.use(StealthPlugin());
 

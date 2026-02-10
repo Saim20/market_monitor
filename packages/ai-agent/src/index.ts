@@ -4,6 +4,6 @@
  * Google Gemini-powered AI agent for product analysis and matching.
  */
 
-export { ScraperAgent } from "./agent";
-export { GeminiClient } from "./gemini";
-export { EmbeddingService } from "./embeddings";
+export { ScraperAgent } from "./agent.js";
+export { GeminiClient } from "./gemini.js";
+export { EmbeddingService } from "./embeddings.js";
