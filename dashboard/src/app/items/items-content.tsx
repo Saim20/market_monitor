@@ -1248,8 +1248,10 @@ export function ScrapedItemsContent() {
                     <div>
                       {aiResult.created_new_master ? (
                         <Badge variant="default" className="bg-green-500">New Master Created</Badge>
-                      ) : (
+                      ) : aiResult.master_product_id ? (
                         <Badge variant="secondary">Linked to Existing</Badge>
+                      ) : (
+                        <Badge variant="destructive">No Master Product Found</Badge>
                       )}
                     </div>
                   </div>

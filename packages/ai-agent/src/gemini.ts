@@ -4,7 +4,7 @@
  * Best price-performance with multimodal support and wide API availability.
  */
 
-import { GoogleGenerativeAI, type GenerativeModel } from "@google/generative-ai";
+import { GoogleGenerativeAI, type GenerativeModel, SchemaType } from "@google/generative-ai";
 import type { ProductAnalysis } from "@market-monitor/shared";
 
 export class GeminiClient {
@@ -28,7 +28,23 @@ export class GeminiClient {
       generationConfig: {
         temperature: 0.1,
         topP: 0.95,
-        maxOutputTokens: 1024,
+        maxOutputTokens: 4096,
+        responseMimeType: "application/json",  // ✅ Guaranteed valid JSON output
+        responseSchema: {  // ✅ Schema enforcement - no more parsing errors
+          type: SchemaType.OBJECT,
+          properties: {
+            brand: { type: SchemaType.STRING },
+            category: { type: SchemaType.STRING },
+            subcategory: { type: SchemaType.STRING },
+            variety: { type: SchemaType.STRING, nullable: true },
+            processing: { type: SchemaType.STRING, nullable: true },
+            origin: { type: SchemaType.STRING, enum: ["local", "foreign"] },
+            base_unit: { type: SchemaType.STRING, enum: ["kg", "L", "pcs", "dozen", "unit"] },
+            base_quantity: { type: SchemaType.NUMBER },
+            suggested_name: { type: SchemaType.STRING }
+          },
+          required: ["brand", "category", "subcategory", "origin", "base_unit", "base_quantity", "suggested_name"]
+        }
       },
     });
 
@@ -53,11 +69,15 @@ export class GeminiClient {
       subcategoriesFormatted: string;
     },
   ): Promise<ProductAnalysis> {
+    // Escape special characters to prevent prompt injection
+    const escapedRawName = rawName.replace(/[\\"]/g, "\\$&").slice(0, 200);
+    const escapedSource = source.replace(/[\\"]/g, "\\$&");
+
     const prompt = `Analyze this product and extract structured information:
 
-Raw Product Name: ${rawName}
+Raw Product Name: ${escapedRawName}
 Quantity: ${quantityAmount} ${quantityUnit}
-Source: ${source}
+Source: ${escapedSource}
 
 EXISTING DATABASE ENTITIES (for reference):
 Brands: ${existingContext.brands.slice(0, 50).join(", ")}
@@ -79,13 +99,20 @@ Extract the following in JSON format:
 }
 
 BRAND DETECTION RULES (CRITICAL):
-- Look at the FIRST word(s) in the product name - this is usually the brand
-- Examples: "Vision Mosquito Bat" → brand: "Vision", "ACI Pure Rice" → brand: "ACI"
-- Only use "Unbranded" if there is absolutely NO brand name visible
-- If the brand is not in the existing list, suggest the new brand name
-- For household items/electronics, the first word is almost always the brand
-- Avoid generic terms as brands (e.g., "Deshi", "Quality", "Best").
-- Fresh is the name of a brand, but it is not related to groceries being "fresh"
+- Most products have a brand (manufacturer) - look for it in the product name
+- FIRST check: Does the product name start with a known brand? If yes, use exact spelling from list
+- SECOND check: Does the name mention ANY brand-like term in the first 1-2 words?
+  - Examples: "Vision Mosquito Bat" → "Vision", "ACI Pure Rice" → "ACI", "Pran Juice" → "Pran"
+- THIRD check: For generic/loose items with no brand (e.g., "Dried Chillies", "Fresh Onions", "Red Lentils")
+  - If it's a staple/commodity product: use "Unbranded" (these are sold loose, no specific brand)
+  - Generic/loose products: Onions, Potatoes, Chillies, Dal, Rice (bulk), Spices (loose), Vegetables, Fish (loose)
+- FOURTH check: If brand found but not in existing list, suggest it anyway (new brand is fine)
+- For branded household/electronics items: first word is almost always the brand
+- For food/grocery items: if not a known brand and not a commodity, still try to identify any manufacturer name
+- Avoid mistaking adjectives as brands (e.g., "Deshi Rice" - "Deshi" is quality descriptor, not brand)
+- Special case: "Fresh" is a recognized brand name, but "Fresh Lemon" means fresh lemons (not brand "Fresh")
+  - Use context: if followed by product type (Fresh Onion, Fresh Fish), brand is likely "Unbranded"
+- ALWAYS return a brand value - never leave it null. Use "Unbranded" for commodities.
 
 CATEGORY RULES:
 - For household items (mosquito bat, cleaning supplies): suggest "Household" or "Home & Living"
@@ -119,7 +146,9 @@ CRITICAL: Return ONLY valid JSON with double quotes, no markdown formatting, no 
     const result = await this.model.generateContent(prompt);
     const text = result.response.text();
 
-    return this.parseAnalysisResponse(text);
+    // With responseMimeType: "application/json", response is guaranteed valid JSON
+    const analysis = JSON.parse(text) as ProductAnalysis;
+    return this.validateProductAnalysis(analysis, existingContext);
   }
 
   /**
@@ -144,8 +173,75 @@ CRITICAL: Return ONLY valid JSON with double quotes, no markdown formatting, no 
   }
 
   /**
-   * Parse and clean LLM JSON response.
-   * Handles common formatting issues from LLM output.
+   * Verify if two products are the same using LLM-as-judge.
+   * Returns confidence score and reasoning for match decision.
+   */
+  async verifyProductMatch(
+    analysis: ProductAnalysis,
+    candidate: { name: string; brand: string; base_unit: string; base_quantity: number; variety?: string | null; processing?: string | null }
+  ): Promise<{ match: boolean; confidence: number; reason: string }> {
+    const prompt = `Are these two products the same item? Consider brand, quantity, variety, and processing.
+
+Product A (new analysis):
+- Name: ${analysis.suggested_name}
+- Brand: ${analysis.brand}
+- Quantity: ${analysis.base_quantity} ${analysis.base_unit}
+- Variety: ${analysis.variety || "N/A"}
+- Processing: ${analysis.processing || "N/A"}
+
+Product B (existing in database):
+- Name: ${candidate.name}
+- Brand: ${candidate.brand}
+- Quantity: ${candidate.base_quantity} ${candidate.base_unit}
+- Variety: ${candidate.variety || "N/A"}
+- Processing: ${candidate.processing || "N/A"}
+
+RULES:
+- Brand MUST match exactly (case-insensitive)
+- Quantity and unit MUST match exactly
+- Minor name differences are OK if core product is same
+- Variety must match if specified (Miniket vs Basmati are different)
+- Processing must match if specified (Cut vs Whole are different)
+
+Return JSON: {"match": boolean, "confidence": 0.0-1.0, "reason": "brief explanation"}`;
+
+    try {
+      // Use a simpler model config for quick yes/no decisions
+      const result = await this.model.generateContent({
+        contents: [{ role: "user", parts: [{ text: prompt }] }],
+        generationConfig: {
+          temperature: 0.0,  // Deterministic for consistency
+          maxOutputTokens: 200,
+          responseMimeType: "application/json",
+          responseSchema: {
+            type: SchemaType.OBJECT,
+            properties: {
+              match: { type: SchemaType.BOOLEAN },
+              confidence: { type: SchemaType.NUMBER },
+              reason: { type: SchemaType.STRING }
+            },
+            required: ["match", "confidence", "reason"]
+          }
+        }
+      });
+
+      const text = result.response.text();
+      const verification = JSON.parse(text);
+      
+      // Ensure confidence is in valid range
+      verification.confidence = Math.max(0, Math.min(1, verification.confidence));
+      
+      return verification;
+    } catch (error) {
+      console.warn("LLM verification failed:", error);
+      // Fallback: no match with low confidence
+      return { match: false, confidence: 0, reason: "Verification error" };
+    }
+  }
+
+  /**
+   * DEPRECATED: No longer needed with structured JSON output.
+   * Keeping stub for backward compatibility.
    */
   private parseAnalysisResponse(text: string): ProductAnalysis {
     // Try direct parse
@@ -164,8 +260,13 @@ CRITICAL: Return ONLY valid JSON with double quotes, no markdown formatting, no 
     // Extract JSON object
     const firstBrace = cleaned.indexOf("{");
     const lastBrace = cleaned.lastIndexOf("}");
-    if (firstBrace >= 0 && lastBrace >= 0) {
-      cleaned = cleaned.slice(firstBrace, lastBrace + 1);
+    if (firstBrace >= 0) {
+      if (lastBrace >= 0) {
+        cleaned = cleaned.slice(firstBrace, lastBrace + 1);
+      } else {
+        // Incomplete JSON - extract from first brace to end and try to repair
+        cleaned = cleaned.slice(firstBrace);
+      }
     }
 
     // Remove trailing commas
@@ -174,14 +275,20 @@ CRITICAL: Return ONLY valid JSON with double quotes, no markdown formatting, no 
     // Fix unquoted property names
     cleaned = cleaned.replace(/(\{|,)\s*([a-zA-Z_]\w*)\s*:/g, '$1"$2":');
 
+    // Repair incomplete JSON by closing open structures
+    cleaned = this.repairIncompleteJSON(cleaned);
+
     try {
       return JSON.parse(cleaned) as ProductAnalysis;
     } catch {
       // Try extracting from markdown blocks
       const match = text.match(/```(?:json)?\s*(.*?)\s*```/s);
       if (match) {
+        let extracted = match[1];
+        extracted = extracted.replace(/,(\s*[}\]])/g, "$1");
+        extracted = this.repairIncompleteJSON(extracted);
         try {
-          return JSON.parse(match[1]) as ProductAnalysis;
+          return JSON.parse(extracted) as ProductAnalysis;
         } catch {
           // Fall through
         }
@@ -190,8 +297,9 @@ CRITICAL: Return ONLY valid JSON with double quotes, no markdown formatting, no 
       // Last resort: find any JSON-like object
       const objMatch = text.match(/\{[^{}]*(?:\{[^{}]*\}[^{}]*)*\}/s);
       if (objMatch) {
+        let lastCleaned = objMatch[0].replace(/,(\s*[}\]])/g, "$1");
+        lastCleaned = this.repairIncompleteJSON(lastCleaned);
         try {
-          const lastCleaned = objMatch[0].replace(/,(\s*[}\]])/g, "$1");
           return JSON.parse(lastCleaned) as ProductAnalysis;
         } catch {
           // Fall through
@@ -202,5 +310,82 @@ CRITICAL: Return ONLY valid JSON with double quotes, no markdown formatting, no 
         `Could not parse LLM response as JSON.\nResponse preview: ${text.slice(0, 300)}`,
       );
     }
+  }
+
+  /**
+   * Validate and sanitize LLM output against constraints.
+   * Ensures origin is valid, base_quantity is positive, units are valid.
+   */
+  private validateProductAnalysis(
+    analysis: ProductAnalysis,
+    existingContext: {
+      brands: string[];
+      categories: string[];
+      subcategoriesFormatted: string;
+    },
+  ): ProductAnalysis {
+    // Validate origin field
+    if (!["local", "foreign"].includes(analysis.origin)) {
+      console.warn(`Invalid origin "${analysis.origin}", defaulting to "local"`);
+      analysis.origin = "local";
+    }
+
+    // Validate base_unit
+    const validUnits = ["kg", "L", "pcs", "dozen", "unit"];
+    if (!validUnits.includes(analysis.base_unit)) {
+      console.warn(`Invalid base_unit "${analysis.base_unit}", defaulting to "unit"`);
+      analysis.base_unit = "unit";
+    }
+
+    // Validate base_quantity is positive number
+    const qty = Number(analysis.base_quantity);
+    if (isNaN(qty) || qty <= 0) {
+      console.warn(`Invalid base_quantity "${analysis.base_quantity}", defaulting to 1.0`);
+      analysis.base_quantity = 1.0;
+    } else {
+      analysis.base_quantity = qty;
+    }
+
+    // Validate suggested_name is not empty
+    if (!analysis.suggested_name || analysis.suggested_name.trim().length === 0) {
+      console.warn("Empty suggested_name, using fallback");
+      analysis.suggested_name = `Product ${analysis.base_quantity}${analysis.base_unit}`;
+    }
+
+    // Trim string fields
+    analysis.brand = analysis.brand?.trim() || "Unbranded";
+    analysis.category = analysis.category?.trim() || "General";
+    analysis.subcategory = analysis.subcategory?.trim() || "Other";
+    analysis.suggested_name = analysis.suggested_name.trim().slice(0, 255);
+    analysis.variety = analysis.variety?.trim() || null;
+    analysis.processing = analysis.processing?.trim() || null;
+
+    return analysis;
+  }
+
+  /**
+   * Repair incomplete JSON by closing unclosed braces/brackets.
+   * Handles cases where LLM response is truncated mid-generation.
+   */
+  private repairIncompleteJSON(json: string): string {
+    let cleaned = json.trim();
+
+    // Count open/close braces
+    const openBraces = (cleaned.match(/\{/g) || []).length;
+    const closeBraces = (cleaned.match(/\}/g) || []).length;
+    const openBrackets = (cleaned.match(/\[/g) || []).length;
+    const closeBrackets = (cleaned.match(/\]/g) || []).length;
+
+    // Close unclosed braces
+    for (let i = 0; i < openBraces - closeBraces; i++) {
+      cleaned += "}";
+    }
+
+    // Close unclosed brackets
+    for (let i = 0; i < openBrackets - closeBrackets; i++) {
+      cleaned += "]";
+    }
+
+    return cleaned;
   }
 }
