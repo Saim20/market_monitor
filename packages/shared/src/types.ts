@@ -6,10 +6,10 @@
  *   import type { Source, Brand, MasterProduct } from "@market-monitor/shared/types";
  */
 
-import type { Tables, TablesInsert, TablesUpdate, Enums } from "./database.types";
+import type { Tables, TablesInsert, TablesUpdate, Enums } from "./database.types.js";
 
 // Re-export database type utilities
-export type { Database, Tables, TablesInsert, TablesUpdate, Enums } from "./database.types";
+export type { Database, Tables, TablesInsert, TablesUpdate, Enums } from "./database.types.js";
 
 // =====================
 // Table Row Types

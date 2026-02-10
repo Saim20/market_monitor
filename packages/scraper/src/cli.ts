@@ -15,9 +15,9 @@ import { Command } from "commander";
 import { writeFileSync, existsSync, readFileSync } from "fs";
 import { chromium } from "playwright-extra";
 import StealthPlugin from "puppeteer-extra-plugin-stealth";
-import { ChaldalScraper } from "./sites/ChaldalScraper";
-import { ShwapnoScraper } from "./sites/ShwapnoScraper";
-import type { BaseScraper } from "./base/BaseScraper";
+import { ChaldalScraper } from "./sites/ChaldalScraper.js";
+import { ShwapnoScraper } from "./sites/ShwapnoScraper.js";
+import type { BaseScraper } from "./base/BaseScraper.js";
 import type { ScrapeRunReport } from "@market-monitor/shared";
 
 // Register stealth plugin for anti-bot bypass

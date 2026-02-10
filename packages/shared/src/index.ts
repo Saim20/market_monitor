@@ -5,10 +5,10 @@
  */
 
 // Types
-export * from "./types";
+export * from "./types.js";
 
 // Database client
-export { SupabaseDB } from "./supabase/index";
+export { SupabaseDB } from "./supabase/index.js";
 
 // Utilities
 export {
@@ -16,4 +16,4 @@ export {
   extractUnitPrice,
   calculateConversionFactor,
   extractQuantityFromName,
-} from "./normalization";
+} from "./normalization.js";

@@ -12,7 +12,7 @@
 
 import type { Page } from "playwright";
 import { extractUnitPrice, type ParsedProductData, type ScrapedItemWithRelations } from "@market-monitor/shared";
-import { BaseScraper } from "../base/BaseScraper";
+import { BaseScraper } from "../base/BaseScraper.js";
 
 export class ChaldalScraper extends BaseScraper {
   constructor(testMode = false) {
