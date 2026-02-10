@@ -67,3 +67,4 @@ Thumbs.db
 *.csv
 *.xml
 !scrapy.cfg
+node_modules

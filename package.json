@@ -1,0 +1,17 @@
+{
+  "name": "market-monitor",
+  "private": true,
+  "scripts": {
+    "scrape": "pnpm --filter @market-monitor/scraper run start",
+    "scrape:all": "pnpm --filter @market-monitor/scraper run start:all",
+    "scrape:spider": "pnpm --filter @market-monitor/scraper run start --",
+    "dev": "pnpm --filter market-monitor-dashboard run dev",
+    "build": "pnpm --filter market-monitor-dashboard run build",
+    "gen:types": "pnpm --filter @market-monitor/shared run gen:types",
+    "build:packages": "pnpm --filter @market-monitor/shared run build && pnpm --filter @market-monitor/scraper run build && pnpm --filter @market-monitor/ai-agent run build"
+  },
+  "engines": {
+    "node": ">=20",
+    "pnpm": ">=9"
+  }
+}

@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: market-monitor-ai-agent
+    runtime: node
+    region: singapore
+    plan: free
+    buildCommand: pnpm install && pnpm --filter @market-monitor/shared run build && pnpm --filter @market-monitor/scraper run build && pnpm --filter @market-monitor/ai-agent run build && npx playwright install --with-deps chromium
+    startCommand: cd packages/ai-agent && node server.js
+    envVars:
+      - key: NODE_VERSION
+        value: 20
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SECRET_KEY
+        sync: false
+      - key: GOOGLE_AI_API_KEY
+        sync: false
+    healthCheckPath: /health
+    autoDeploy: true

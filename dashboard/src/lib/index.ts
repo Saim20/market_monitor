@@ -1,17 +1,32 @@
-import { Tables } from "./database.types";
+/**
+ * Re-export all types from the shared package.
+ * Dashboard components can import from "@/lib" as before.
+ */
+export type {
+  Source,
+  Brand,
+  Category,
+  Subcategory,
+  MasterProduct,
+  ScrapedItem,
+  PriceHistory,
+  ScrapeLog,
+  ScrapedItemFull,
+  MasterProductPrice,
+  // Additional types available from shared
+  PriceHistoryInsert,
+  ScrapedItemInsert,
+  ScrapeLogInsert,
+  MasterProductInsert,
+  BaseUnitType,
+  StockStatusType,
+  ParsedProductData,
+  ScrapeErrorDetails,
+  ScrapeRunReport,
+  ProductAnalysis,
+  AIAgentResult,
+} from "@market-monitor/shared";
 
-// Convenient type aliases for use in components
-
-export type Source = Tables<"sources">
-export type Brand = Tables<"brands">
-export type Category = Tables<"categories">
-export type Subcategory = Tables<"subcategories">
-export type MasterProduct = Tables<"master_products">
-export type ScrapedItem = Tables<"scraped_items">
-export type PriceHistory = Tables<"price_history">
-export type ScrapeLog = Tables<"scrape_logs">
-
-// View types
-export type ScrapedItemFull = Tables<"scraped_items_full">
-export type MasterProductPrice = Tables<"master_product_prices">
+// Re-export database types for backward compatibility
+export type { Database, Tables, TablesInsert, TablesUpdate, Enums } from "@market-monitor/shared";
 
