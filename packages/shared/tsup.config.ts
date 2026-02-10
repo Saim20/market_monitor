@@ -8,4 +8,11 @@ export default defineConfig({
   clean: true,
   splitting: false,
   treeshake: true,
+  noExternal: [],  // Bundle everything since this is a shared lib
+  external: [
+    // Node.js built-ins
+    /^node:/,
+    // npm dependencies (not bundled)
+    "@supabase/supabase-js",
+  ],
 });
