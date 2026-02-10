@@ -33,7 +33,8 @@ const SPIDER_REGISTRY: Record<string, (testMode: boolean) => BaseScraper> = {
  * Load .env file if it exists (for local development)
  */
 function loadEnvFile(): void {
-  const envPath = new URL("../../.env", import.meta.url).pathname;
+  // When running from dist/cli.js, need to go up 3 levels to reach root .env
+  const envPath = new URL("../../../.env", import.meta.url).pathname;
   if (existsSync(envPath)) {
     const content = readFileSync(envPath, "utf-8");
     for (const line of content.split("\n")) {

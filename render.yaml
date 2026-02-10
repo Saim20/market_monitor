@@ -1,11 +1,11 @@
 services:
   - type: web
     name: market-monitor-ai-agent
-    runtime: node
+    runtime: docker
     region: singapore
     plan: free
-    buildCommand: pnpm install --no-frozen-lockfile && pnpm --filter @market-monitor/shared run build && pnpm --filter @market-monitor/scraper run build && pnpm --filter @market-monitor/ai-agent run build && npx playwright install chromium
-    startCommand: cd packages/ai-agent && node server.js
+    dockerfilePath: ./Dockerfile.render
+    dockerContext: .
     envVars:
       - key: NODE_VERSION
         value: 20

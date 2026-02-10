@@ -1,0 +1,51 @@
+# Dependencies
+node_modules
+**/node_modules
+
+# Build outputs
+dist
+**/dist
+.next
+dashboard/.next
+
+# Environment files
+.env
+.env.local
+.env*.local
+**/.env
+**/.env.local
+
+# Git
+.git
+.gitignore
+
+# Documentation
+*.md
+!packages/*/README.md
+
+# IDE
+.vscode
+.idea
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Test files
+**/*.test.ts
+**/*.test.tsx
+**/*.spec.ts
+
+# Dashboard (not needed in AI agent container)
+dashboard
+
+# Python scraper (legacy)
+venv
+__pycache__
+*.pyc
+*.pyo
+*.pyd
+.Python
+pip-log.txt

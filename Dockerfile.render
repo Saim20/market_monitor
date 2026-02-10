@@ -1,0 +1,36 @@
+# Dockerfile for Render deployment with Playwright support
+# Uses official Playwright image with Chromium pre-installed
+
+FROM mcr.microsoft.com/playwright:v1.49.1-noble
+
+# Set working directory
+WORKDIR /app
+
+# Install pnpm
+RUN npm install -g pnpm
+
+# Copy package files
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY packages/shared/package.json ./packages/shared/
+COPY packages/scraper/package.json ./packages/scraper/
+COPY packages/ai-agent/package.json ./packages/ai-agent/
+
+# Install dependencies
+RUN pnpm install --frozen-lockfile
+
+# Copy source code
+COPY tsconfig.base.json ./
+COPY packages/shared ./packages/shared
+COPY packages/scraper ./packages/scraper
+COPY packages/ai-agent ./packages/ai-agent
+
+# Build packages
+RUN pnpm --filter @market-monitor/shared run build
+RUN pnpm --filter @market-monitor/scraper run build
+RUN pnpm --filter @market-monitor/ai-agent run build
+
+# Expose port (Render will set PORT env var)
+EXPOSE 3000
+
+# Start the AI agent server
+CMD ["node", "packages/ai-agent/server.js"]

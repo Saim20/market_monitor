@@ -24,20 +24,17 @@
 
 ### 1.3 Configure Service
 
-**If Render doesn't auto-detect `render.yaml`**, manually set:
+**Render auto-detects `render.yaml`** which uses Docker for Playwright support.
 
+**If manual configuration needed:**
 - **Name**: `market-monitor-ai-agent`
 - **Region**: Choose closest to your users (Singapore for Bangladesh)
 - **Branch**: `main`
-- **Build Command**: 
-  ```
-  pnpm install && pnpm --filter @market-monitor/shared run build && pnpm --filter @market-monitor/scraper run build && pnpm --filter @market-monitor/ai-agent run build && npx playwright install --with-deps chromium
-  ```
-- **Start Command**: 
-  ```
-  cd packages/ai-agent && node server.js
-  ```
+- **Environment**: Docker
+- **Dockerfile Path**: `./Dockerfile.render`
 - **Plan**: Free
+
+⚠️ **Important**: Docker runtime required for Playwright (no root access needed)
 
 ### 1.4 Add Environment Variables
 
@@ -51,11 +48,14 @@ GOOGLE_AI_API_KEY=<your-gemini-key>
 
 ### 1.5 Get Your Render URL
 
-After deployment completes (~5-7 min first time):
+After deployment completes (~8-10 min first time with Docker):
 - Your URL: `https://market-monitor-ai-agent.onrender.com`
 - Test: `curl https://market-monitor-ai-agent.onrender.com/health`
 
-⚠️ **Note**: Free tier services sleep after 15 minutes of inactivity. First request after sleep takes ~30-60 seconds to wake up.
+⚠️ **Note**: 
+- Docker builds take longer than Node builds (8-10 min vs 5-7 min)
+- Free tier services sleep after 15 minutes of inactivity
+- First request after sleep takes ~30-60 seconds to wake up
 
 ✅ **Render is live!**
 
@@ -188,6 +188,34 @@ Dashboard automatically proxies AI requests to `AI_AGENT_URL=http://localhost:30
 
 ## Troubleshooting
 
+### JSON Parse Error in Dashboard
+**Error:** `SyntaxError: JSON.parse: unexpected character at line 1 column 1`
+
+**Cause:** The `/api/ai-create-item` API route is returning HTML (404 page) instead of JSON, or the AI agent service is unavailable.
+
+**Solutions:**
+1. **Check AI Agent is running:**
+   ```bash
+   curl https://your-render-app.onrender.com/health
+   # Should return: {"status":"ok","service":"market-monitor-ai-agent"}
+   ```
+
+2. **Verify `AI_AGENT_URL` environment variable:**
+   - In Vercel dashboard → Settings → Environment Variables
+   - Should be: `AI_AGENT_URL=https://your-render-app.onrender.com`
+   - **Do NOT include `/analyze` path** - just the base URL
+   - After changing, redeploy: Deployments → ⋯ → Redeploy
+
+3. **Check for missing API route:**
+   - File should exist: `dashboard/src/app/api/ai-create-item/route.ts`
+   - If missing, the dashboard will return 404 HTML
+
+4. **Wait for service wake-up (first request only):**
+   - Render free tier sleeps after 15 min inactivity
+   - First request takes 30-60 seconds to wake up
+   - Shows as timeout or JSON parse error
+   - Solution: Wait and retry after 60 seconds
+
 ### Render build fails
 - Check build logs in Render dashboard
 - Common issue: Missing environment variables
@@ -200,10 +228,16 @@ Dashboard automatically proxies AI requests to `AI_AGENT_URL=http://localhost:30
 - Check `AI_AGENT_URL` in Vercel matches Render URL
 - Check Render logs for errors
 
-### Playwright fails on Render
-- Render auto-installs Chromium in build command
-- If fails, check logs for missing dependencies
-- May need to add `PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=0`
+### Playwright "Executable doesn't exist" Error
+**Error**: `Executable doesn't exist at /opt/render/.cache/ms-playwright/...`
+
+**Cause**: Playwright requires system dependencies that need root access
+
+**Solution**: Use Docker runtime (already configured in `render.yaml`)
+- Render.yaml now uses `runtime: docker` with official Playwright image
+- Dockerfile.render has Chromium pre-installed
+- **If you see this error**: Check that Runtime is set to "Docker" in Render dashboard
+- **Manual fix**: Settings → Change Runtime to Docker → Redeploy
 
 ### Service keeps sleeping
 - Expected behavior on free tier
