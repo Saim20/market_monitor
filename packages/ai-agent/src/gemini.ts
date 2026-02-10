@@ -1,7 +1,7 @@
 /**
  * Google Gemini AI client for product analysis.
- * Uses Gemini 2.5 Flash - current stable, production-ready model (Feb 2026).
- * Best price-performance with multimodal support and wide API availability.
+ * Uses gemini-2.5-flash for text generation and gemini-embedding-001 for embeddings.
+ * Both are current stable, production-ready models (Feb 2026).
  */
 
 import { GoogleGenerativeAI, type GenerativeModel, SchemaType } from "@google/generative-ai";
@@ -48,9 +48,10 @@ export class GeminiClient {
       },
     });
 
-    // Use text-embedding-004 (current stable embedding model)
+    // Use gemini-embedding-001 (current stable embedding model)
+    // Supports 768-3072 dimensions with Matryoshka Representation Learning
     this.embeddingModel = genAI.getGenerativeModel({
-      model: "text-embedding-004",
+      model: "gemini-embedding-001",
     });
   }
 
@@ -153,7 +154,7 @@ CRITICAL: Return ONLY valid JSON with double quotes, no markdown formatting, no 
 
   /**
    * Generate embedding vector for a text string.
-   * Uses text-embedding-004 model (768 dimensions).
+   * Uses gemini-embedding-001 model (768-3072 dimensions, default 3072).
    */
   async generateEmbedding(text: string): Promise<number[]> {
     const result = await this.embeddingModel.embedContent(text);

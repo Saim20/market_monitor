@@ -11,7 +11,7 @@ const Switch = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <SwitchPrimitives.Root
     className={cn(
-      "bg-background-primary rounded-md",
+      "bg-primary-700 p-1 pr-5 rounded-xl",
       className
     )}
     {...props}

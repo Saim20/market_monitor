@@ -1114,57 +1114,59 @@ export function ScrapedItemsContent() {
 
       {/* AI Create Modal */}
       <Dialog open={isAiModalOpen} onOpenChange={setIsAiModalOpen}>
-        <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
+        <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>AI Create Scraped Item</DialogTitle>
-            <p className="text-sm text-muted-foreground">
-              Paste a product URL and let AI extract data, analyze, and link to master products automatically.
+            <DialogTitle className="text-xl">AI-Powered Item Creation</DialogTitle>
+            <p className="text-sm text-muted-foreground mt-2">
+              Automatically extract product data from URLs and intelligently link to master products using AI analysis.
             </p>
           </DialogHeader>
 
-          <div className="space-y-4">
+          <div className="space-y-6">
             {/* URL Input */}
-            <div>
-              <Label htmlFor="ai_url">Product URL *</Label>
+            <div className="space-y-2">
+              <Label htmlFor="ai_url" className="text-sm font-medium">Product URL *</Label>
               <Input
                 id="ai_url"
                 type="url"
                 value={aiFormData.url}
                 onChange={(e) => setAiFormData({ ...aiFormData, url: e.target.value })}
-                placeholder="https://chaldal.com/... or https://shwapno.com/..."
-                className="font-mono text-sm"
+                placeholder="https://chaldal.com/product-name or https://shwapno.com/product-name"
+                className="font-mono text-sm h-11"
               />
-              <p className="text-xs text-muted-foreground mt-1">
-                Supported: Chaldal, Shwapno
+              <p className="text-xs text-muted-foreground flex items-center gap-1">
+                <span className="font-medium">Supported sources:</span> Chaldal, Shwapno
               </p>
             </div>
 
             {/* Raw Name Override (Optional) */}
-            <div>
-              <Label htmlFor="ai_raw_name">Product Name (Optional)</Label>
+            <div className="space-y-2">
+              <Label htmlFor="ai_raw_name" className="text-sm font-medium">Product Name (Optional)</Label>
               <Input
                 id="ai_raw_name"
                 type="text"
                 value={aiFormData.raw_name}
                 onChange={(e) => setAiFormData({ ...aiFormData, raw_name: e.target.value })}
                 placeholder="Leave empty to auto-extract from page"
+                className="h-11"
               />
-              <p className="text-xs text-muted-foreground mt-1">
-                Override product name if AI can't extract it correctly
+              <p className="text-xs text-muted-foreground">
+                Manually specify the product name if automatic extraction fails
               </p>
             </div>
 
             {/* Test Mode Toggle */}
-            <div className="flex items-center justify-between p-4 bg-amber-50 dark:bg-amber-950 border border-amber-200 dark:border-amber-800 rounded-lg">
-              <div>
-                <Label htmlFor="ai_test_mode" className="text-base font-semibold">Test Mode</Label>
-                <p className="text-sm text-muted-foreground">
-                  When enabled, analysis runs but nothing is saved to database
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 p-4 bg-amber-50 dark:bg-amber-950 border border-amber-200 dark:border-amber-800 rounded-lg">
+              <div className="flex-1">
+                <Label htmlFor="ai_test_mode" className="text-sm font-medium cursor-pointer">Test Mode</Label>
+                <p className="text-xs text-muted-foreground mt-1">
+                  Preview extraction results without saving to database
                 </p>
               </div>
               <Switch
                 id="ai_test_mode"
                 checked={aiFormData.test_mode}
+                className="m-2"
                 onCheckedChange={(checked) => setAiFormData({ ...aiFormData, test_mode: checked })}
               />
             </div>
@@ -1173,26 +1175,40 @@ export function ScrapedItemsContent() {
             <Button
               onClick={handleAiProcess}
               disabled={aiProcessing || !aiFormData.url}
-              className="w-full"
+              className="w-full h-11 text-base font-medium"
+              size="lg"
             >
-              {aiProcessing ? "Processing..." : "🚀 Process URL"}
+              {aiProcessing ? (
+                <>
+                  <svg className="animate-spin -ml-1 mr-2 h-4 w-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                  </svg>
+                  Processing URL...
+                </>
+              ) : "Process URL"}
             </Button>
 
             {/* Result Display */}
             {aiResult && (
-              <div className="mt-6 space-y-4 p-4 bg-muted rounded-lg border">
-                <div className="flex items-center justify-between">
-                  <h3 className="text-lg font-semibold">✅ Success!</h3>
-                  {aiResult.test_mode && (
-                    <Badge variant="outline" className="bg-amber-100 dark:bg-amber-900 text-amber-900 dark:text-amber-100">
-                      TEST MODE - Not Saved
+              <div className="mt-6 space-y-4 p-5 bg-muted rounded-lg border">
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                  <h3 className="text-lg font-semibold">Extraction Result</h3>
+                  <div className="flex gap-2">
+                    <Badge variant="default" className="w-fit">
+                      Success
                     </Badge>
-                  )}
+                    {aiResult.test_mode && (
+                      <Badge variant="outline" className="bg-amber-100 dark:bg-amber-900 text-amber-900 dark:text-amber-100 w-fit">
+                        Test Mode
+                      </Badge>
+                    )}
+                  </div>
                 </div>
 
                 {/* Analysis Results */}
-                <div className="space-y-2 text-sm">
-                  <div className="grid grid-cols-2 gap-2">
+                <div className="space-y-3 text-sm">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
                       <span className="font-medium">Brand:</span> {aiResult.analysis.brand}
                     </div>
@@ -1231,23 +1247,23 @@ export function ScrapedItemsContent() {
                     <div className="text-lg font-semibold text-primary">{aiResult.analysis.suggested_name}</div>
                   </div>
 
-                  <div className="pt-2 border-t">
-                    <div className="font-medium">Price Information:</div>
-                    <div>
-                      Current: <span className="font-semibold">৳{aiResult.price}</span>
+                  <div className="pt-3 border-t">
+                    <div className="font-medium mb-1">Price Information:</div>
+                    <div className="flex items-baseline gap-2">
+                      <span className="text-base font-semibold">৳{aiResult.price}</span>
                       {aiResult.mrp && aiResult.mrp > aiResult.price && (
-                        <span className="ml-2 text-muted-foreground">
-                          (MRP: ৳{aiResult.mrp})
+                        <span className="text-sm text-muted-foreground line-through">
+                          ৳{aiResult.mrp}
                         </span>
                       )}
                     </div>
                   </div>
 
-                  <div className="pt-2 border-t">
-                    <div className="font-medium">Master Product Status:</div>
+                  <div className="pt-3 border-t">
+                    <div className="font-medium mb-2">Master Product Status:</div>
                     <div>
                       {aiResult.created_new_master ? (
-                        <Badge variant="default" className="bg-green-500">New Master Created</Badge>
+                        <Badge variant="default" className="bg-green-600">New Master Created</Badge>
                       ) : aiResult.master_product_id ? (
                         <Badge variant="secondary">Linked to Existing</Badge>
                       ) : (
@@ -1257,11 +1273,17 @@ export function ScrapedItemsContent() {
                   </div>
 
                   {!aiResult.test_mode && (
-                    <div className="pt-2 border-t">
-                      <div className="font-medium">Database IDs:</div>
-                      <div className="font-mono text-xs space-y-1">
-                        <div>Scraped Item: {aiResult.scraped_item_id}</div>
-                        <div>Master Product: {aiResult.master_product_id}</div>
+                    <div className="pt-3 border-t">
+                      <div className="font-medium mb-2">Database IDs:</div>
+                      <div className="space-y-1">
+                        <div className="flex flex-col sm:flex-row sm:gap-2 text-xs">
+                          <span className="text-muted-foreground">Scraped Item:</span>
+                          <code className="font-mono break-all">{aiResult.scraped_item_id}</code>
+                        </div>
+                        <div className="flex flex-col sm:flex-row sm:gap-2 text-xs">
+                          <span className="text-muted-foreground">Master Product:</span>
+                          <code className="font-mono break-all">{aiResult.master_product_id}</code>
+                        </div>
                       </div>
                     </div>
                   )}
@@ -1275,9 +1297,10 @@ export function ScrapedItemsContent() {
                         setAiFormData({ ...aiFormData, test_mode: false });
                         handleAiProcess();
                       }}
-                      className="w-full bg-green-600 hover:bg-green-700"
+                      className="w-full h-11 bg-green-600 hover:bg-green-700 font-medium"
+                      size="lg"
                     >
-                      ✅ Looks Good! Save to Database
+                      Looks Good! Save to Database
                     </Button>
                   </div>
                 )}
