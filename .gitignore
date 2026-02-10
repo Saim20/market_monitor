@@ -68,3 +68,5 @@ Thumbs.db
 *.xml
 !scrapy.cfg
 node_modules
+.vercel
+.env*.local
