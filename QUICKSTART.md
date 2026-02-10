@@ -24,17 +24,23 @@
 
 ### 1.3 Configure Service
 
-**Render auto-detects `render.yaml`** which uses Docker for Playwright support.
+**Render auto-detects `render.yaml`** which installs Playwright automatically.
 
 **If manual configuration needed:**
 - **Name**: `market-monitor-ai-agent`
 - **Region**: Choose closest to your users (Singapore for Bangladesh)
 - **Branch**: `main`
-- **Environment**: Docker
-- **Dockerfile Path**: `./Dockerfile.render`
+- **Build Command**: 
+  ```
+  pnpm install --no-frozen-lockfile && pnpm --filter @market-monitor/shared run build && pnpm --filter @market-monitor/scraper run build && pnpm --filter @market-monitor/ai-agent run build && npx playwright install chromium
+  ```
+- **Start Command**: 
+  ```
+  cd packages/ai-agent && node server.js
+  ```
 - **Plan**: Free
 
-⚠️ **Important**: Docker runtime required for Playwright (no root access needed)
+⚠️ **Important**: `npx playwright install chromium` runs after build (no `--with-deps` needed)
 
 ### 1.4 Add Environment Variables
 
@@ -48,12 +54,11 @@ GOOGLE_AI_API_KEY=<your-gemini-key>
 
 ### 1.5 Get Your Render URL
 
-After deployment completes (~8-10 min first time with Docker):
+After deployment completes (~5-7 min first time):
 - Your URL: `https://market-monitor-ai-agent.onrender.com`
 - Test: `curl https://market-monitor-ai-agent.onrender.com/health`
 
 ⚠️ **Note**: 
-- Docker builds take longer than Node builds (8-10 min vs 5-7 min)
 - Free tier services sleep after 15 minutes of inactivity
 - First request after sleep takes ~30-60 seconds to wake up
 
@@ -231,13 +236,17 @@ Dashboard automatically proxies AI requests to `AI_AGENT_URL=http://localhost:30
 ### Playwright "Executable doesn't exist" Error
 **Error**: `Executable doesn't exist at /opt/render/.cache/ms-playwright/...`
 
-**Cause**: Playwright requires system dependencies that need root access
+**Cause**: Playwright browsers not installed during build
 
-**Solution**: Use Docker runtime (already configured in `render.yaml`)
-- Render.yaml now uses `runtime: docker` with official Playwright image
-- Dockerfile.render has Chromium pre-installed
-- **If you see this error**: Check that Runtime is set to "Docker" in Render dashboard
-- **Manual fix**: Settings → Change Runtime to Docker → Redeploy
+**Solution**: Build command must include `npx playwright install chromium`
+- Already configured in `render.yaml`
+- **If you see this error**: 
+  1. Go to Render dashboard → Your service → Settings
+  2. Check Build Command ends with: `&& npx playwright install chromium`
+  3. Manual Deploy → Clear build cache & deploy
+  4. Wait 5-7 minutes for rebuild
+
+**Why no `--with-deps`?** Render's Ubuntu image already has required system libraries
 
 ### Service keeps sleeping
 - Expected behavior on free tier
